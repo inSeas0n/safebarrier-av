@@ -7,6 +7,7 @@
   "dateModified": "2026-12-16",
   "description": "Proof-Carrying Anytime-Valid Hybrid Control Barrier Shield (Pure-Init Lean 4.37.0 + Clarabel Exact-Rational LDL^T + Z3 + C++20 AVX-512, strictly 0 B GPU).",
   "codeRepository": "https://github.com/inSeas0n/safebarrier-av",
+  "identifier": "https://doi.org/10.5281/zenodo.25273171",
   "url": "https://jordanendres.com",
   "license": [
     "https://spdx.org/licenses/MIT",
