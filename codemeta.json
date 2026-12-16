@@ -1,0 +1,41 @@
+{
+  "@context": "https://w3id.org/codemeta/3.0",
+  "@type": "SoftwareSourceCode",
+  "name": "SafeBarrier-AV",
+  "version": "1.0.0",
+  "datePublished": "2026-12-16",
+  "dateModified": "2026-12-16",
+  "description": "Proof-Carrying Anytime-Valid Hybrid Control Barrier Shield (Pure-Init Lean 4.37.0 + Clarabel Exact-Rational LDL^T + Z3 + C++20 AVX-512, strictly 0 B GPU).",
+  "codeRepository": "https://github.com/inSeas0n/safebarrier-av",
+  "url": "https://jordanendres.com",
+  "license": [
+    "https://spdx.org/licenses/MIT",
+    "https://spdx.org/licenses/CC0-1.0"
+  ],
+  "programmingLanguage": [
+    "C++",
+    "Python",
+    "Lean 4"
+  ],
+  "author": [
+    {
+      "@type": "Person",
+      "@id": "https://orcid.org/0009-0007-1081-324X",
+      "givenName": "Jordan D.",
+      "familyName": "Endres",
+      "email": "jdendres93@gmail.com"
+    }
+  ],
+  "keywords": [
+    "control-barrier-functions",
+    "anytime-valid-inference",
+    "e-process",
+    "sum-of-squares",
+    "differential-algebraic-equations",
+    "safe-control",
+    "lean4",
+    "z3",
+    "avx-512",
+    "formal-verification"
+  ]
+}

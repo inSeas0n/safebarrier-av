@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify-all-cpu:
+    runs-on: ubuntu-latest
+    env:
+      CUDA_VISIBLE_DEVICES: "-1"
+      SAFEBARRIER_LEAN_MAX_SECONDS: "10.0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify LF Endings & SHA256SUMS.txt
+        run: |
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Setup Lean 4.37.0 (elan)
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Setup uv & Python
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+
+      - name: Build Native C++20 Shared Library (AVX-512 / AVX2 / Scalar)
+        run: |
+          mkdir -p build
+          SIMD_FLAGS=""
+          if grep -q avx512f /proc/cpuinfo && grep -q avx512dq /proc/cpuinfo && grep -q avx512vl /proc/cpuinfo; then
+            echo "Building AVX-512 shared library"
+            SIMD_FLAGS="-mavx512f -mavx512dq -mavx512vl"
+          elif grep -q avx2 /proc/cpuinfo; then
+            echo "Building AVX2 shared library"
+            SIMD_FLAGS="-mavx2"
+          else
+            echo "Building scalar shared library"
+          fi
+          g++ -O3 -std=c++20 -ffp-contract=off -DSAFEBARRIER_BUILD_DLL -Iinclude -shared -fPIC $SIMD_FLAGS src/cpp/safebarrier_c_abi.cpp -o build/libsafebarrier_shield.so
+
+      - name: Verify Lean 4.37.0 Pure-Init T1-T4 Tower & Axiom Gate
+        run: |
+          lake -d lean build
+          lake -d lean env lean -D warningAsError=true -D warn.sorry=true lean/VerifyAxioms.lean
+
+      - name: Verify Python, Z3, Clarabel->Lean Emitter, Parity, Red-Team & Drop-In CLI
+        run: |
+          uv sync --extra dev
+          uv run --no-sync ruff check src tests bench
+          uv run --no-sync ty check src tests bench
+          uv run --no-sync python -m pytest -v
+          uv run --no-sync safebarrier verify-certs --max-seconds 10.0
+          uv run --no-sync safebarrier audit-summary

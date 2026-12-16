@@ -1,0 +1,24 @@
+name = "SafeBarrierAV"
+version = "0.1.0"
+defaultTargets = [
+  "TestSupermartingaleAndVille",
+  "FiniteHorizonBoundaryShaping",
+  "MonotoneGridAndMarginCBF",
+  "ExactRationalSOSAndSpectralMCBF",
+  "VerifyAxioms"
+]
+
+[[lean_lib]]
+name = "TestSupermartingaleAndVille"
+
+[[lean_lib]]
+name = "FiniteHorizonBoundaryShaping"
+
+[[lean_lib]]
+name = "MonotoneGridAndMarginCBF"
+
+[[lean_lib]]
+name = "ExactRationalSOSAndSpectralMCBF"
+
+[[lean_lib]]
+name = "VerifyAxioms"

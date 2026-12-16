@@ -1,0 +1,15 @@
+# SafeBarrier-AV (`inSeas0n/safebarrier-av`, v1.0.0)
+> Proof-Carrying Anytime-Valid Hybrid Control Barrier Shield (Pure-`Init` Lean 4.37.0 + Clarabel Exact-Rational `LDL^T` + Z3 + Header-Only `C++20 AVX-512`, Strictly `0 B` GPU). Independent research by Jordan D. Endres (ORCID `0009-0007-1081-324X`, https://jordanendres.com); not affiliated with or endorsed by Google LLC or Google DeepMind.
+
+## Core Entrypoints
+- [README.md](README.md): Quickstart, 1-line `SafeBarrierShield` / `certify_gram_to_lean` API, CLI reference, and sealed Phase-0/1 tables.
+- [src/safebarrier/shim.py](src/safebarrier/shim.py) & [src/safebarrier/cli.py](src/safebarrier/cli.py): Drop-in fail-closed control shield, SOS Gram-to-Lean certifier, and CLI (`safebarrier verify-certs|redteam|bench-latency|audit-summary`).
+- [include/safebarrier/eprocess_avx512.hpp](include/safebarrier/eprocess_avx512.hpp) & [include/safebarrier/spectral_mcbf_qp.hpp](include/safebarrier/spectral_mcbf_qp.hpp): Header-only `C++20 AVX-512`/AVX2/scalar Dual E-Process + 3x3 Jacobi Spectral-MCBF QP (`0.525 us` `p95` at `64x8`, `819.0x` vs `0.43 ms`, `46.8x` vs Clarabel SDP).
+- [src/safebarrier/sos_mcbf_synth.py](src/safebarrier/sos_mcbf_synth.py) & [src/safebarrier/lean_emitter.py](src/safebarrier/lean_emitter.py): Zero-trust Clarabel SDP -> exact `Fraction` `LDL^T` -> standalone Pure-`Init` Lean 4.37.0 certificate emitter (`4/4` verified certs in `lean/certs/`).
+- [lean/VerifyAxioms.lean](lean/VerifyAxioms.lean): Pure-`Init` Lean 4.37.0 `T1`-`T4` tower (`26/26` theorems, `4` empty-axiom, `8/8` failing `lean/neg/*.lean` controls).
+- [bench/results/phase1_summary.md](bench/results/phase1_summary.md): Sealed 4-benchmark & `10/10` red-team audit (`n_boot = 5,000`, `0.00%` null Type-I, `99.2%` shift detection, `100.0%` DAE safety, `0.0%` unsafe VLA / `81.7%` completed).
+
+## Reproducible Verification (`0 B` GPU)
+- `lake -d lean build && lake -d lean env lean -D warningAsError=true -D warn.sorry=true lean/VerifyAxioms.lean`
+- `uv sync --extra dev && uv run --no-sync ruff check src tests bench && uv run --no-sync python -m pytest -v`
+- `uv run --no-sync safebarrier verify-certs && uv run --no-sync safebarrier audit-summary`

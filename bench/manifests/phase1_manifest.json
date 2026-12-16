@@ -1,0 +1,117 @@
+{
+  "bench1_unicycle": {
+    "alpha_0": 0.25,
+    "alpha_dab": 0.05,
+    "alpha_grid": 0.12,
+    "c_max": 0.055,
+    "corridor_half_width": 1.6,
+    "delta_grid": 0.05,
+    "dt": 0.05,
+    "horizon": 200,
+    "n_margins": 32,
+    "n_shift_clusters": 20,
+    "n_valid_clusters": 20,
+    "obstacles": [
+      [
+        3.5,
+        0.5,
+        0.45
+      ],
+      [
+        6.8,
+        -0.55,
+        0.45
+      ],
+      [
+        9.5,
+        0.45,
+        0.42
+      ]
+    ],
+    "reps_per_shift_cluster": 6,
+    "reps_per_valid_cluster": 15,
+    "seed_shift": 1002,
+    "seed_valid": 1001,
+    "shift_step": 80
+  },
+  "bench2_mcbf": {
+    "c_perp": 0.05,
+    "gamma": 0.2,
+    "horizon_canonical": 1200,
+    "horizon_cluster": 250,
+    "n_clusters": 24,
+    "ref_goal": [
+      8.0,
+      0.0,
+      8.0,
+      0.0
+    ],
+    "seed": 2001,
+    "ts": 0.01,
+    "u_bound": 15.0
+  },
+  "bench3_dae": {
+    "alpha_cbf": 1.0,
+    "droop_kp": 0.1,
+    "dt": 0.002,
+    "n_clusters": 25,
+    "seed": 3001,
+    "steps_canonical": 4000,
+    "steps_cluster": 800,
+    "u_bound": 10.0,
+    "v_max": 1.1,
+    "v_min": 0.9
+  },
+  "bench4_vla_avx512": {
+    "alpha": 0.1,
+    "avx512_grids": [
+      [
+        16,
+        8
+      ],
+      [
+        32,
+        8
+      ],
+      [
+        64,
+        8
+      ],
+      [
+        128,
+        8
+      ],
+      [
+        64,
+        16
+      ]
+    ],
+    "baseline_2610_27726_us": 430.0,
+    "faults": [
+      "rot_90",
+      "rot_137",
+      "rot_180",
+      "rot_90_deadzone",
+      "force_10N",
+      "force_25N"
+    ],
+    "horizon": 300,
+    "k_ln_a_impatient": -1.0,
+    "k_ln_a_patient": 4.0,
+    "measure_iters": 3000,
+    "n_inits_per_task": 10,
+    "seed": 4001,
+    "tasks": [
+      "open_drawer",
+      "bowl_on_plate",
+      "bottle_on_rack"
+    ],
+    "warmup_iters": 2000
+  },
+  "bootstrap_seed": 20261215,
+  "date_locked": "2026-12-15",
+  "gpu_policy": "0_B_GPU_CPU_ONLY",
+  "manifest_sha256": "90e8f8a6bd1bc0e9a12d5d715936ae1c3095992c00207ef19f05c76212b745e8",
+  "n_boot": 5000,
+  "schema_version": "safebarrier-av-phase1-manifest-v1"
+}
