@@ -1,0 +1,494 @@
+% SPDX-License-Identifier: CC-BY-4.0
+\documentclass[10pt]{article}
+\usepackage{jdendres-report}
+\setlength{\headheight}{19pt}
+\usepackage{tikz}
+\linespread{1.09}
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\setlength{\textfloatsep}{11pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\renewcommand{\arraystretch}{1.14}
+
+\jdCategory{TECHNICAL MONOGRAPH}
+\jdVersion{v1.0.0}
+\jdDate{December 16, 2026}
+\jdRunningTitle{SafeBarrier-AV: Proof-Carrying Anytime-Valid Hybrid Control Barrier Shield}
+\jdRepo{https://github.com/inSeas0n/safebarrier-av}{github.com/inSeas0n/safebarrier-av}
+\jdDoi{https://doi.org/10.5281/zenodo.25273171}{10.5281/zenodo.25273171}
+\jdWeb{https://jordanendres.com}{jordanendres.com}
+\jdTitle{SafeBarrier-AV: Proof-Carrying Anytime-Valid Hybrid Control Barrier Shield via Pure-Init Lean 4.37.0, Exact-Rational LDL\textsuperscript{T} Certificates, and C++20 AVX-512 Runtime Kernels}
+
+\begin{document}
+\jdMakeTitle
+
+\begin{jdabstract}
+Safety-critical autonomy and cyber-physical controllers suffer four coupled verification failures that current frameworks leave fragmented across offline and online tools: (1)~sequential $p$-value and CUSUM monitors breach nominal Type-I error under optional stopping, while impatient finite-horizon shaping ($0 < a < 1$) hides inflated false-alarm rates behind nominal $\alpha$ claims; (2)~floating-point Sum-of-Squares (SOS) and Matrix Control Barrier Function (MCBF) SDP solvers admit $-10^{-6}$ near-PSD eigenvalue forgeries and fail when naive ODE Lie derivatives violate Index-1 DAE manifold tangency; (3)~full-matrix MCBF SDPs exceed $240\text{--}250\,\mu\text{s}$ per step; and (4)~uncertified IEEE-754 \texttt{binary64} evidence products drift upward ($\texttt{float}(1.1) > 11/10$), producing false safety certifications.
+
+We present \textbf{SafeBarrier-AV} (\texttt{v1.0.0}), a CPU-only (\texttt{0~B} GPU) proof-carrying hybrid control barrier shield fusing offline formal certification with sub-microsecond anytime-valid runtime enforcement. First, we formalize a pure-\texttt{Init} Lean~4.37.0 meta-theory (\textbf{26/26} audited \texttt{T1}--\texttt{T4} theorems, \textbf{4} empty-axiom, \texttt{0} Mathlib, \texttt{0} \texttt{sorryAx}, \texttt{0} \texttt{native\_decide}, \texttt{0} \texttt{grind}), \textbf{8/8} failing negative controls (\texttt{rc=1}), and \textbf{5} parametric Z3 checks. Second, a zero-trust \texttt{Clarabel} SDP $\to$ exact RREF projection $\to$ arbitrary-precision \texttt{Fraction} $\mathrm{LDL}^\top$ $\to$ Lean~4.37.0 emitter certifies \textbf{4/4} concrete SOS-CBF, quartic $6\times 6$, $3\times 3$ spectrahedron MCBF, and patient-horizon certificates (\textbf{0} exact poly residual, \textbf{0.54--0.61~s} each). Third, a header-only \texttt{C++20} \texttt{AVX-512}/\texttt{AVX2}/scalar shield fuses an outward-safe dual e-process ($\mathcal{F}_t$-predictable DAB + Zero-Bonferroni monotone margin grid) with a closed-form $3\times 3$ Jacobi Spectral-MCBF QP and Index-1 DAE filter. Under a sealed manifest (\texttt{n\_boot=5,000}), SafeBarrier-AV achieves \textbf{0.525~$\mu$s} \texttt{p95} latency at $64\times 8$ (\textbf{819.0$\times$} vs.\ the $0.43\,\text{ms}$ \texttt{arXiv:2610.27726} baseline; \textbf{0-ULP} parity over \texttt{10,700} cross-ISA checks), \textbf{0.00\%} null Type-I error vs.\ \textbf{29.33\%} CUSUM breach (\textbf{99.2\%} shift detection), \textbf{46.8$\times$} Spectral-MCBF speedup (\textbf{100.0\%} safe), \textbf{100.0\%} Index-1 Power DAE safety vs.\ \textbf{4.0\%} naive ODE-CBF, \textbf{0.0\%} unsafe VLA exits (\textbf{81.7\%} completed), and \textbf{10/10} red-team exploits caught.
+\end{jdabstract}
+
+\jdkpistrip{26 Lean + 8 Neg}{Pure-\texttt{Init} 4.37.0 (\texttt{4} $\emptyset$-axiom) + \texttt{4/4} emitted certs}{0.525 $\mu$s p95}{\texttt{64$\times$8} AVX-512 fused shield (\textbf{819.0$\times$} vs.\ 0.43~ms)}{0 ULP / 10k+}{Bit-exact Scalar/AVX2/AVX-512 vs.\ exact \texttt{Fraction}}{10 / 10 Caught}{Red-team exploits + \textbf{0.00\%} valid-null Type-I error}
+
+% ============================================================================
+\section{Introduction: The Hybrid Control Barrier Verification Gap}
+% ============================================================================
+
+Control Barrier Functions (CBFs)~\cite{ames2019cbf} provide an algebraic mechanism for enforcing forward invariance of safe sets via quadratic programming (QP). Yet deploying CBF shields on modern autonomous systems---spanning non-i.i.d.\ mobile robots, nonconvex multi-obstacle double integrators, network-preserving power-system differential-algebraic equations (DAEs), and closed-loop vision-language-action (VLA) manipulators---exposes four simultaneous trust gaps that recent advances in anytime-valid inference~\cite{ramdas2023game,cao2026anytime,trakas2026anytime}, DAE-aware SOS synthesis~\cite{kazma2026dae}, and spectral matrix-CBF filtering~\cite{paredes2026spectral} address only in isolation:
+
+\begin{enumerate}
+  \item \textbf{Sequential Optional Stopping \& Horizon Dishonesty:} Deploying fixed-sample sequential $p$-values or CUSUM tests under continuous monitoring breaks nominal Type-I calibration (reaching \textbf{29.33\%} false alarms at $\alpha=5\%$ in Benchmark~1). Conversely, finite-horizon exponential boundary shaping $h(t) = a^{K_{\max}-t}/\alpha$~\cite{cao2026anytime} preserves level-$\alpha$ guarantees strictly in the patient/neutral regime $a \ge 1$; impatient schedules ($0 < a < 1$) inflate the worst-case false-alarm probability to $\min(1, \alpha a^{-(K_{\max}-1)})$, which unguarded monitors silently misreport as level-$\alpha$.
+  \item \textbf{Floating-Point SDP Forgeries \& Unprojected DAE Manifold Exits:} Interior-point conic solvers such as Clarabel~\cite{goulart2024clarabel} return floating-point Gram matrices with $10^{-6}\text{--}10^{-10}$ tolerance residuals. Accepting $\lambda_{\min}(G) \ge -10^{-5}$ admits strictly indefinite certificates that fail sum-of-squares (SOS) nonnegativity~\cite{parrilo2003semidefinite}. Worse, applying standard ODE Lie derivatives $L_f b = \nabla_{x_d} b \cdot f_d$ to semi-explicit Index-1 DAEs ignores the induced algebraic velocity $\dot{x}_a = -J_a^{-1} J_d f_d$~\cite{kazma2026dae}, driving physical trajectories off the safety set while producing massive tangency residuals ($5.10$ in Benchmark~3).
+  \item \textbf{Full-Matrix MCBF SDP Latency Bottleneck:} Enforcing matrix-wide positive semidefiniteness for nonconvex unions of polytope and spectrahedron safe sets requires solving an online SDP at every step ($244\text{--}250\,\mu\text{s}$ mean solve in Clarabel), whereas spectral eigenvector selection~\cite{paredes2026spectral} reduces the online filter to a closed-form $3\times 3$ eigendecomposition plus a 2D active-set QP solvable in single-digit microseconds.
+  \item \textbf{IEEE-754 Upward-Rounding Certification Drift:} Because binary64 arithmetic represents decimal betting gains inaccurately (notably $\texttt{float}(1.1) > 11/10$), naive multiplicative e-processes drift strictly \emph{above} their exact mathematical values. As proved by our live \texttt{ATK-08} exploit, after 50 clean steps at $\alpha = 0.1, \lambda = 1$, naive \texttt{float64} computes $117.390852879695728$ while the exact rational value is $117.390852879695316$, triggering a false certification whenever $1/\delta$ falls in the gap.
+\end{enumerate}
+
+\textbf{SafeBarrier-AV} closes all four gaps inside one verified, strictly CPU-only (\texttt{0~B} GPU, \texttt{CUDA\_\allowbreak VISIBLE\_\allowbreak DEVICES="-1"}) stack structured around four fail-closed invariant walls (\texttt{H1}--\texttt{H4}): \texttt{H1} enforces zero GPU allocation across all formal, conic, and SIMD paths; \texttt{H2} eliminates the floating-point trusted computing base (TCB) by projecting Clarabel Gram matrices into exact rational $\mathrm{LDL}^\top$ witnesses checked by the standalone pure-\texttt{Init} Lean~4.37.0 kernel~\cite{moura2021lean4}; \texttt{H3} enforces $\mathcal{F}_t$-predictability, $B \ge 0$ finite checks, strictly increasing margin grids, exceedance transfer budgets, outward-safe ULP rounding, and horizon honesty; and \texttt{H4} delivers zero-dependency header-only \texttt{C++20} \texttt{AVX-512}/\texttt{AVX2}/scalar kernels compiled with \texttt{/fp:precise} / \texttt{-ffp-contract=off} for bit-exact cross-ISA parity. Figure~\ref{fig:arch} summarizes the end-to-end architecture.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[>=stealth, font=\sffamily\footnotesize]
+  % Background Stage Panels (generous padding around all inner boxes)
+  \draw[fill=GRMist, draw=GRBorder, rounded corners=4pt, line width=0.7pt]
+    (-0.20,-0.25) rectangle (8.80,5.25);
+  \node[anchor=west, font=\sffamily\footnotesize\bfseries, text=GRBlueDeep] at (0.10,4.94)
+    {OFFLINE ZERO-TRUST CERTIFICATION (\texttt{Wall H2})};
+
+  \draw[fill=AnthroIvory, draw=AnthroOat, rounded corners=4pt, line width=0.7pt]
+    (9.90,-0.25) rectangle (19.25,5.25);
+  \node[anchor=west, font=\sffamily\footnotesize\bfseries, text=AnthroClay] at (10.20,4.94)
+    {ONLINE SUB-$\mu$s CPU SHIELD (\texttt{Walls H1, H3, H4}; \texttt{0 B GPU})};
+
+  % Offline boxes (Left Column x=2.15)
+  \node[draw=GRBlue, fill=white, rounded corners=3pt, line width=0.8pt,
+        minimum width=4.00cm, minimum height=1.18cm, align=center] (clarabel) at (2.15,3.92)
+    {\textbf{Clarabel Conic SDP}\\{\footnotesize Strict \texttt{Solved} (\texttt{tol=1e-12})}\\{\footnotesize Rejects \texttt{AlmostSolved}}};
+
+  \node[draw=GRBlue, fill=white, rounded corners=3pt, line width=0.8pt,
+        minimum width=4.00cm, minimum height=1.18cm, align=center] (rref) at (2.15,2.30)
+    {\textbf{Exact RREF + \texttt{Fraction} $\mathrm{LDL}^\top$}\\{\footnotesize Zero poly residual ($r=0$)}\\{\footnotesize Refutes $-10^{-6}$ ($v^\top G v < 0$)}};
+
+  \node[draw=GRGreen, fill=white, rounded corners=3pt, line width=0.9pt,
+        minimum width=4.00cm, minimum height=1.18cm, align=center] (certs) at (2.15,0.68)
+    {\textbf{4/4 Emitted Lean 4.37.0 Certs}\\{\footnotesize $S G_{\mathbb{Z}} = \sum w_i a_i a_i^\top$ (\texttt{rfl})}\\{\footnotesize 0.54--0.61~s, pure \texttt{Init}}};
+
+  % Offline boxes (Right Column x=6.60)
+  \node[draw=GRGreen, fill=white, rounded corners=3pt, line width=0.9pt,
+        minimum width=3.95cm, minimum height=1.65cm, align=center] (tower) at (6.60,3.42)
+    {\textbf{Lean 4.37.0 Tower (\texttt{T1}--\texttt{T4})}\\{\footnotesize \textbf{26/26} audited theorems}\\{\footnotesize \textbf{4} empty-axiom, \texttt{0} Mathlib}\\{\footnotesize \textbf{8/8} failing negs (\texttt{rc=1})}};
+
+  \node[draw=GRBlueDeep, fill=white, rounded corners=3pt, line width=0.8pt,
+        minimum width=3.95cm, minimum height=1.45cm, align=center] (z3) at (6.60,1.02)
+    {\textbf{Z3 Parametric Oracle}\\{\footnotesize \texttt{Z3-1..5} Real/Int checks}\\{\footnotesize \texttt{unsat} laws + \texttt{sat} bugs}\\{\footnotesize SymPy SOS cross-check}};
+
+  % Online boxes (Left Column x=12.25)
+  \node[draw=AnthroClay, fill=white, rounded corners=3pt, line width=0.8pt,
+        minimum width=4.15cm, minimum height=1.18cm, align=center] (dab) at (12.25,3.92)
+    {\textbf{$\mathcal{F}_t$-Predictable DAB Monitor}\\{\footnotesize $\lambda_t \le (1{-}\varepsilon_{\text{ulp}})/B_t$, $a \ge 1$}\\{\footnotesize Outward ULP: $M_t \downarrow$, $h(t) \uparrow$}};
+
+  \node[draw=AnthroClay, fill=white, rounded corners=3pt, line width=0.8pt,
+        minimum width=4.15cm, minimum height=1.18cm, align=center] (grid) at (12.25,2.30)
+    {\textbf{Zero-Bonferroni Margin Grid}\\{\footnotesize \texttt{AVX-512}/\texttt{AVX2}/Scalar $M{\times}L$}\\{\footnotesize Binary split + \texttt{0-ULP} tree}};
+
+  \node[draw=GRRed, fill=white, rounded corners=3pt, line width=0.8pt,
+        minimum width=4.15cm, minimum height=1.10cm, align=center] (transfer) at (12.25,0.68)
+    {\textbf{Transfer \& Alarm Revocation}\\{\footnotesize $d_t \uparrow \le \alpha_0{-}\alpha$ or fallback $c_{\max}$}};
+
+  % Online boxes (Right Column x=16.95)
+  \node[draw=GRInk, fill=white, rounded corners=3pt, line width=0.9pt,
+        minimum width=4.05cm, minimum height=1.55cm, align=center] (mcbf) at (16.95,3.42)
+    {\textbf{Spectral-MCBF / DAE QP}\\{\footnotesize $3{\times}3$ Cyclic Jacobi + 2D KKT}\\{\footnotesize Index-1 $\dot{x}_a = -J_a^{-1} J_d f_d$}\\{\footnotesize \textbf{0.525~$\mu$s} fused \texttt{p95} (\texttt{64$\times$8})}};
+
+  \node[draw=GRGreen, fill=white, rounded corners=3pt, line width=0.9pt,
+        minimum width=4.05cm, minimum height=1.55cm, align=center] (api) at (16.95,1.02)
+    {\textbf{Fail-Closed Safe Action $u^*$}\\{\footnotesize \texttt{SafeBarrierShield} / C ABI}\\{\footnotesize \textbf{10/10} Red-Team Caught}\\{\footnotesize \textbf{0} False Certifications}};
+
+  % Arrows Offline (clean orthogonal routing, zero crossings)
+  \draw[->, line width=0.9pt, color=GRBlue] (clarabel.south) -- (rref.north);
+  \draw[->, line width=0.9pt, color=GRGreen] (rref.south) -- (certs.north);
+  \draw[<->, line width=0.8pt, dashed, color=GRSlate] (tower.south) -- (z3.north);
+  \draw[->, line width=0.8pt, color=GRGreen] (certs.east) -- (z3.west |- certs.east);
+
+  % Bridge Offline -> Online
+  \draw[->, line width=1.15pt, color=GRBlueDeep] (8.80,2.75) -- (9.90,2.75);
+  \node[font=\sffamily\footnotesize\bfseries, text=GRBlueDeep, align=center] at (9.35,3.12) {Certs};
+
+  % Arrows Online (clean orthogonal routing)
+  \draw[->, line width=0.9pt, color=AnthroClay] (dab.south) -- (grid.north);
+  \draw[->, line width=0.9pt, color=AnthroClay] (grid.south) -- (transfer.north);
+  \draw[->, line width=0.9pt, color=GRInk] (transfer.east) -- ++(0.32,0) |- ([yshift=-10pt]mcbf.west);
+  \draw[->, line width=0.9pt, color=GRInk] (dab.east) -- ++(0.32,0) |- ([yshift=10pt]mcbf.west);
+  \draw[->, line width=1.0pt, color=GRGreen] (mcbf.south) -- (api.north);
+\end{tikzpicture}}
+\caption{End-to-end SafeBarrier-AV proof-carrying architecture bridging offline zero-trust Clarabel $\to$ exact-rational $\mathrm{LDL}^\top$ $\to$ pure-\texttt{Init} Lean~4.37.0 certification (\texttt{Wall H2}) with the sub-microsecond header-only \texttt{C++20} \texttt{AVX-512} outward-safe dual e-process and Spectral-MCBF/DAE QP shield (\texttt{Walls H1, H3, H4}).}
+\label{fig:arch}
+\end{figure}
+
+% ============================================================================
+\section{Formal Meta-Theory: Pure-\texorpdfstring{\texttt{Init}}{Init} Lean 4.37.0 Tower \& Z3 Oracle}
+% ============================================================================
+
+SafeBarrier-AV enforces a strict zero-TCB formalization discipline (\texttt{Wall H2}). Every file in \texttt{lean/} targets \texttt{leanprover/lean4:v4.37.0} using \emph{only} Lean's built-in \texttt{Init} prelude---zero Mathlib, zero Std, zero \texttt{sorry}, zero \texttt{admit}, zero custom \texttt{axiom}, zero \texttt{native\_decide}, zero \texttt{Lean.ofReduceBool}, zero \texttt{Lean.trustCompiler}, and zero \texttt{grind}. The automated axiom audit \texttt{lean/VerifyAxioms.lean} compiles under \texttt{lake -d lean env lean -D warningAsError=true -D warn.sorry=true} and checks \textbf{26 public theorems} across four modules (\texttt{T1}--\texttt{T4}, plus helper lemma \texttt{gainMixture\_\allowbreak monotone} in \texttt{T3} for 27 total theorems). Exactly \textbf{4 audited theorems} report \emph{literally empty axiom footprints} (\texttt{does not depend on any axioms}), while the remaining \textbf{22} depend strictly on standard Lean foundations $\subseteq \{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$. All arithmetic uses exact cleared-denominator integer (\texttt{Int}) and natural (\texttt{Nat}) forms, keeping floating-point reasoning completely outside the proof kernel.
+
+\subsection{The Four Formalized Theorem Modules (\texorpdfstring{\texttt{T1}--\texttt{T4}}{T1-T4})}
+
+\begin{theorem}[{\texttt{T1}: DAB Supermartingale Validity \& Discrete Ville Inequality; \texttt{TestSupermartingaleAndVille.lean}}]
+For $D, \lambda, B_0, B_1 \in \mathbb{Z}$, define the cleared-denominator Drift-Adaptive Betting (DAB) factor $\mathrm{dabFactor}(D, \lambda, B_0, B_1) := D + \lambda(B_1 - B_0)$.
+\begin{enumerate}[itemsep=1.5pt,topsep=2pt]
+  \item \emph{Nonnegativity guard} (\texttt{dab\_\allowbreak factor\_\allowbreak nonneg}): If $B_1 \ge 0$, $\lambda \ge 0$, and $\lambda B_0 \le D$ (i.e., $\lambda/D \le 1/B_0$), then $\mathrm{dabFactor}(D,\lambda,B_0,B_1) \ge 0$. Conversely, \texttt{dab\_\allowbreak overbet\_\allowbreak negative\_\allowbreak witness} ($\emptyset$ axioms) proves $\exists D>0, B_0>0, B_1 \ge 0$ with $\lambda B_0 > D$ ($D=1, \lambda=2, B_0=1, B_1=0$) yielding $\mathrm{dabFactor} = -1 < 0$.
+  \item \emph{One-step e-variable validity} (\texttt{dab\_\allowbreak one\_\allowbreak step\_\allowbreak e\_\allowbreak variable\_\allowbreak valid}): Over any finite conditional transition table $\{(w_i, B_{1,i})\}$ satisfying the null supermartingale drift $\sum_i w_i (B_{1,i} - B_0) \le 0$ and $\lambda \ge 0$, $\sum_i w_i\,\mathrm{dabFactor}(D,\lambda,B_0,B_{1,i}) \le D \sum_i w_i$.
+  \item \emph{Discrete Ville / Markov control} (\texttt{discrete\_\allowbreak ville\_\allowbreak markov}, \texttt{ville\_\allowbreak level\_\allowbreak alpha\_\allowbreak control}): For any finite nonnegative stopped supermartingale table $\{(w_i, M_{\tau,i})\} \subset \mathbb{N}^2$ and threshold $T \in \mathbb{N}$, $\mathrm{alarmWeight}(\text{outcomes}, T) \cdot T \le \mathrm{expectedStoppedVal}(\text{outcomes})$. Whenever $\mathrm{expectedStoppedVal} \le M_0$ and $\alpha_{\text{den}} \le \alpha_{\text{num}} T$ ($T \ge 1/\alpha$), $\mathrm{alarmWeight} \cdot \alpha_{\text{den}} \le \alpha_{\text{num}} M_0$~\cite{ville1939etude,cao2026anytime}.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[{\texttt{T2}: Finite-Horizon Boundary Shaping \& Impatient Refutation; \texttt{FiniteHorizonBoundaryShaping.lean}}]
+Let $p = [p_1,\dots,p_K] \in \mathbb{N}^K$ denote scaled step-$s$ alarm probabilities with $\mathrm{totalAlarmSum}(p) = \sum_{s=1}^K p_s$ and $\mathrm{weightedAlarmSum}(a, p) = \sum_{s=1}^K a^{K-s} p_s$~\cite{cao2026anytime}.
+\begin{enumerate}[itemsep=1.5pt,topsep=2pt]
+  \item \emph{Patient preservation \& prefix tightening} (\texttt{patient\_\allowbreak horizon\_\allowbreak preserves\_\allowbreak alpha}, \texttt{patient\_\allowbreak prefix\_\allowbreak tightening}): For every $a \ge 1$, every split $p = \text{pref} \mathbin{\Vert} \text{suff}$ of suffix length $K-t$, and every budget $\alpha \in \mathbb{N}$ with $\mathrm{weightedAlarmSum}(a, p) \le \alpha$, both $\mathrm{totalAlarmSum}(p) \le \alpha$ and $a^{K-t}\,\mathrm{totalAlarmSum}(\text{pref}) \le \alpha$ hold unconditionally.
+  \item \emph{Impatient breach witness} (\texttt{impatient\_\allowbreak half\_\allowbreak breaches\_\allowbreak level\_\allowbreak alpha}, $\emptyset$ axioms): For $a = 1/2 < 1$, $K = 3$, and common denominator $160$ ($\alpha = 8/160 = 1/20$), $(p_1,p_2,p_3) = (0, 10, 0)$ satisfies the weighted budget $1\cdot 0 + 2\cdot 10 + 4\cdot 0 = 20 \le 32 = 4\alpha$ yet strictly breaches level-$\alpha$: $p_1+p_2+p_3 = 10 > 8$ ($0.0625 > 0.05$).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[{\texttt{T3}: Zero-Bonferroni Monotone Grid \& Robust Discrete-Time CBF; \texttt{MonotoneGridAndMarginCBF.lean}}]
+Let $\mathrm{exceedStep}(D,\alpha,\lambda,z) := D^2 + \lambda(\alpha - D\cdot \mathbf{1}_z)$ for $D \ge 0$, $\alpha \ge 0$, $\lambda \ge 0$, and $\lambda(D-\alpha) \le D^2$~\cite{trakas2026anytime}.
+\begin{enumerate}[itemsep=1.5pt,topsep=2pt]
+  \item \emph{Gain-mixture monotonicity \& Zero-Bonferroni transfer} (\texttt{exceed\_\allowbreak step\_\allowbreak nonneg}, \texttt{exceed\_\allowbreak step\_\allowbreak monotone}, \texttt{prodE\_\allowbreak nonneg\_\allowbreak and\_\allowbreak monotone}, \texttt{zero\_\allowbreak bonferroni\_\allowbreak simultaneous\_\allowbreak cert}): Across any finite boolean exceedance trace paired under margin order $c \le c'$ ($z_{c'} = \mathrm{true} \implies z_c = \mathrm{true}$) and any admissible gain list $\Lambda$, the mixture $\mathrm{gainMixture}(D,\alpha,\Lambda,\cdot)$ is nonnegative and monotone in $c$. Hence crossing threshold $T$ at $c$ simultaneously certifies every $c' \ge c$ without an $M\cdot\delta$ Bonferroni union-bound penalty.
+  \item \emph{Inductive robust CBF invariance} (\texttt{robust\_\allowbreak cbf\_\allowbreak one\_\allowbreak step\_\allowbreak invariant}, \texttt{robust\_\allowbreak cbf\_\allowbreak multistep\_\allowbreak invariant}): For $D > 0$, $0 \le \mathrm{rem} \le D$ ($\mathrm{rem} = D(1-\gamma)$), initial safety $h_0 \ge 0$, tightened CBF step $\mathrm{rem}\cdot h_t \le D(\hat{h}_t - c_t)$, and bounded barrier loss $\hat{h}_t - h_{t+1} \le c_t$, we have $h_t \ge 0$ for all $t \in \mathbb{N}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[{\texttt{T4}: Exact $\mathrm{LDL}^\top$ PSD, Spectral Dominance \& DAE Tangency; \texttt{ExactRationalSOSAndSpectralMCBF.lean}}]
+Define $\mathrm{quadForm2}(g_{11},g_{12},g_{22},x,y) := g_{11}x^2 + 2g_{12}xy + g_{22}y^2$ and $\mathrm{ldltForm3}(d_{1..3},\ell_{21},\ell_{31},\ell_{32},z_{1..3}) := d_1(z_1 + \ell_{21}z_2 + \ell_{31}z_3)^2 + d_2(z_2 + \ell_{32}z_3)^2 + d_3 z_3^2$.
+\begin{enumerate}[itemsep=1.5pt,topsep=2pt]
+  \item \emph{Exact Sylvester \& $\mathrm{LDL}^\top$ PSD} (\texttt{sos\_\allowbreak gram\_\allowbreak 2x2\_\allowbreak psd}, \texttt{sos\_\allowbreak ldlt\_\allowbreak 3x3\_\allowbreak psd}, \texttt{emitted\_\allowbreak cert\_\allowbreak concrete\_\allowbreak sos\_\allowbreak psd\_\allowbreak smoke}): If $g_{11} > 0$ and $g_{11}g_{22}-g_{12}^2 \ge 0$, then $\forall x,y \in \mathbb{Z},\ \mathrm{quadForm2} \ge 0$; similarly $d_1,d_2,d_3 \ge 0 \implies \mathrm{ldltForm3} \ge 0$. Conversely, \texttt{indefinite\_\allowbreak gram\_\allowbreak counterexample} ($\emptyset$ axioms) witnesses $\mathrm{quadForm2}(1,2,1,-1,1) = -2 < 0$.
+  \item \emph{Spectral Selection Dominance} (\texttt{spectral\_\allowbreak selection\_\allowbreak implied\_\allowbreak by\_\allowbreak full\_\allowbreak mcbf}, $\emptyset$ axioms): Any matrix satisfying full-matrix MCBF positive semidefiniteness ($\forall x,y,\ v^\top M v \ge 0$) automatically satisfies eigenvector projection $y_{\text{eig}}^\top M y_{\text{eig}} \ge 0$~\cite{paredes2026spectral}.
+  \item \emph{Index-1 DAE Tangency} (\texttt{dae\_\allowbreak projected\_\allowbreak field\_\allowbreak tangent}): Whenever $J_a J_a^{-1} = 1$, the projected vector field obeys $J_d f_d + J_a(-J_a^{-1} J_d f_d) = 0$~\cite{kazma2026dae}.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Complete Positive Tower, 8/8 Failing Negative Controls \& Z3 Suite}
+
+To prove that our Lean specifications are non-vacuous and reject buggy relaxations, \texttt{tests/test\_\allowbreak lean\_\allowbreak phase0.py} executes \textbf{8 standalone negative control files} (\texttt{lean/neg/neg\_*.lean}) under \texttt{lake env lean} and asserts both \texttt{rc=1} elaboration failure and absence of import or syntax errors. In parallel, \texttt{test\_\allowbreak z3\_\allowbreak parametric\_\allowbreak safebarrier\_\allowbreak suite} cross-checks all five real-arithmetic laws via Z3~\cite{demoura2008z3} (\texttt{Z3-1}--\texttt{Z3-5}). Tables~\ref{tab:lean_tower} and~\ref{tab:z3_suite} record the exact verified audit.
+
+\begin{table}[htbp]
+\centering
+\caption{Complete Phase-0 Pure-\texttt{Init} Lean~4.37.0 Positive Tower (\textbf{26/26} audited theorems in \texttt{VerifyAxioms.lean}; \textbf{4} empty-axiom) and \textbf{8/8} Failing Adversarial Negative Controls (\texttt{lean/neg/*.lean}, each verified \texttt{rc=1}).}
+\label{tab:lean_tower}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{Module / Negative Control File} & \textbf{Certified Theorem Family or Refuted Bug} & \textbf{Count / Status} & \textbf{Axioms} \\
+\midrule
+\texttt{TestSupermartingaleAndVille.lean} (\texttt{T1}) & DAB nonneg, over-bet witness ($\emptyset$), e-var validity, discrete Ville/$\alpha$ & 6 audited (\texttt{rc=0}) & 1 $\emptyset$, 5 std \\
+\texttt{FiniteHorizonBoundaryShaping.lean} (\texttt{T2}) & $a^n \ge 1$, patient preservation, prefix tightening, $a{=}1/2$ breach ($\emptyset$) & 6 audited (\texttt{rc=0}) & 1 $\emptyset$, 5 std \\
+\texttt{MonotoneGridAndMarginCBF.lean} (\texttt{T3}) & Exceedance nonneg/mono, \texttt{prodE}, Zero-Bonferroni, 1/multi-step CBF & 6 audited (\texttt{rc=0}) & 6 std \\
+\texttt{ExactRationalSOSAndSpectralMCBF.lean} (\texttt{T4}) & $2\times 2$ Sylvester, $3\times 3$ $\mathrm{LDL}^\top$, indef witness ($\emptyset$), spectral dom ($\emptyset$), DAE & 8 audited (\texttt{rc=0}) & 2 $\emptyset$, 6 std \\
+\midrule
+\texttt{neg\_t1\_overbet\_claims\_nonneg.lean} & Over-bet $\lambda=2 > 1/B_0=1$ at $B_1=0$ claiming $\mathrm{dabFactor} \ge 0$ & \textbf{Refuted (\texttt{rc=1})} & Clean \\
+\texttt{neg\_t1\_ville\_exceeds\_budget.lean} & Claiming $\mathrm{alarmWeight}\cdot 20 > \mathrm{expectedStoppedVal}$ on $[(1,20),(19,0)]$ & \textbf{Refuted (\texttt{rc=1})} & Clean \\
+\texttt{neg\_t2\_impatient\_half\_claims\_level\_alpha.lean} & Impatient $a=1/2$ claiming $\mathrm{totalAlarmSum}[0,10,0] \le 8$ ($\alpha=5\%$) & \textbf{Refuted (\texttt{rc=1})} & Clean \\
+\texttt{neg\_t3\_overbet\_exceed\_claims\_nonneg.lean} & Exceedance gain $\lambda=200$ ($D=100,\alpha=10$) claiming $\mathrm{exceedStep} \ge 0$ & \textbf{Refuted (\texttt{rc=1})} & Clean \\
+\texttt{neg\_t3\_nonmonotone\_grid\_reverses\_cert.lean} & Reversed grid claiming $\mathrm{exceedStep}(\mathrm{false}) \le \mathrm{exceedStep}(\mathrm{true})$ & \textbf{Refuted (\texttt{rc=1})} & Clean \\
+\texttt{neg\_t3\_cbf\_loss\_exceeds\_margin\_claims\_safe.lean} & Barrier loss $Y_t = 15 > c = 5$ ($\hat{h}=5$) claiming $h_{\text{next}} \ge 0$ & \textbf{Refuted (\texttt{rc=1})} & Clean \\
+\texttt{neg\_t4\_indefinite\_gram\_claims\_psd.lean} & Indefinite Gram $[[1,2],[2,1]]$ claiming $\mathrm{quadForm2} \ge 0$ at $(-1,1)$ & \textbf{Refuted (\texttt{rc=1})} & Clean \\
+\texttt{neg\_t4\_unprojected\_dae\_claims\_tangent.lean} & Naive ODE-CBF (dropping $-J_a^{-1} J_d f_d$) claiming tangency $1\cdot 1 + 0 = 0$ & \textbf{Refuted (\texttt{rc=1})} & Clean \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Parametric Z3 Real/Integer SMT Oracle Checks (\texttt{tests/test\_lean\_phase0.py}), verifying both universal soundness (\texttt{unsat} negation) and concrete bug reachability (\texttt{sat} witness).}
+\label{tab:z3_suite}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}clll@{}}
+\toprule
+\textbf{ID} & \textbf{Parametric Property Checked Over $\mathbb{R}$ / $\mathbb{Z}$} & \textbf{Soundness Query} & \textbf{Bug Witness Query} \\
+\midrule
+\texttt{Z3-1} & DAB factor $1+\lambda(B_1-B_0) \ge 0$ under $0 \le \lambda \le 1/B_0$ & \texttt{unsat} (no counterex.) & \texttt{sat} ($\lambda > 1, B_0 = 1$) \\
+\texttt{Z3-2} & Exceedance monotonicity $e_{c'} \ge e_c \ge 0$ for $z_{c'} \le z_c$ & \texttt{unsat} (no counterex.) & --- \\
+\texttt{Z3-3} & Thm.~4 patient $a \ge 1$ preserves $\alpha$; impatient $a = 1/2$ breaches $\alpha = 1/20$ & \texttt{unsat} ($a \ge 1$) & \texttt{sat} ($a = 1/2, \alpha = 1/20$) \\
+\texttt{Z3-4} & $2\times 2$ Sylvester PSD ($g_{11} > 0, g_{11}g_{22}-g_{12}^2 \ge 0$) & \texttt{unsat} (no counterex.) & \texttt{sat} ($G = [[1,2],[2,1]]$) \\
+\texttt{Z3-5} & Robust discrete-time CBF step $\hat{h}-c \ge (1-\gamma)h_t,\ \hat{h}-h_{\text{next}} \le c \implies h_{\text{next}} \ge 0$ & \texttt{unsat} (no counterex.) & --- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% ============================================================================
+\section{Zero-Trust Clarabel SDP to Exact-Rational \texorpdfstring{$\mathrm{LDL}^\top$}{LDLT} \& Lean Emitter}
+% ============================================================================
+
+Floating-point conic solvers cannot serve as safety oracles directly: interior-point solvers terminate at primal/dual gap tolerances where tiny negative eigenvalues ($\approx -10^{-6}$) slip past heuristic eigenvalue thresholds, and naive entrywise rounding destroys exact polynomial matching $z(x)^\top G z(x) = p(x)$. SafeBarrier-AV's offline synthesis pipeline (\texttt{src/safebarrier/sos\_\allowbreak mcbf\_\allowbreak synth.py} and \texttt{lean\_\allowbreak emitter.py}) eliminates all floating-point trust in four deterministic stages:
+
+\begin{enumerate}
+  \item \textbf{Max-Margin Interior-Point Conic SDP (\texttt{Clarabel}):} Given target polynomial $p(x) = \sum_\alpha c_\alpha x^\alpha$ ($c_\alpha \in \mathbb{Q}$) and monomial basis $z(x) \in \mathbb{R}^n$, Clarabel solves $\max_{G,t}\, t$ subject to the polynomial-matching affine subspace $\sum_{m_i+m_j=\alpha} G_{ij} = c_\alpha$ (\texttt{ZeroConeT}), $G - t I \succeq 0$ (\texttt{PSDTriangleConeT}), and $0 \le t \le t_{\text{cap}}$ (\texttt{NonnegativeConeT}) at strict tolerance $10^{-12}$. Any status other than \texttt{SolverStatus.Solved}---explicitly including \texttt{AlmostSolved}---raises \texttt{ClarabelStatusError}.
+  \item \textbf{Exact Rational RREF Subspace Projection:} The floating-point upper triangle $G_{\text{float}}$ is quantized entrywise to exact \texttt{Fraction} values $\tilde{u}$ via \texttt{limit\_denominator}. To eradicate polynomial coefficient drift, an exact rational reduced row echelon form (RREF) solver computes a minimum-support rational correction $\delta$ solving $A_{\text{eq}}\delta = b_{\text{eq}} - A_{\text{eq}}\tilde{u}$ over $\mathbb{Q}$, producing $G_{\mathbb{Q}}$ with \textbf{zero exact polynomial residual} ($\max_\alpha | (z^\top G_{\mathbb{Q}} z)_\alpha - c_\alpha | = 0$).
+  \item \textbf{Fail-Closed Arbitrary-Precision $\mathrm{LDL}^\top$ Refutation:} Exact rational Gaussian elimination computes $G_{\mathbb{Q}} = L \operatorname{diag}(d) L^\top$ without ever shifting negative eigenvalues. If any pivot satisfies $d_k < 0$ (or $d_k = 0$ with a nonzero off-diagonal entry $a_{ik} \neq 0$, or $d_k = 0$ under \texttt{strict\_pd=True}), back-substitution on $L^\top v = e_k$ (or $w_i = 1, w_k = -(a_{ii}+1)/(2a_{ik})$) extracts an explicit rational refutation vector $v \in \mathbb{Q}^n$ proving $v^\top G_{\mathbb{Q}} v < 0$ and raises \texttt{IndefiniteGramError}.
+  \item \textbf{Cleared-Denominator Integer Witness \& Standalone Lean~4.37.0 Kernel Check:} Clearing denominators of $G_{\mathbb{Q}}$, each column of $L$, and each weight $d_k$---then dividing out the global GCD---produces compact integers $(S, G_{\mathbb{Z}}, \{(w_k, a_k)\})$ satisfying
+  \begin{equation}
+    S \cdot G_{\mathbb{Z}} \;=\; \sum_{k} w_k \, a_k a_k^\top, \qquad S > 0,\quad w_k > 0.
+    \label{eq:ldlt_int}
+  \end{equation}
+  The emitter generates a self-contained pure-\texttt{Init} \texttt{.lean} module proving \texttt{gram\_\allowbreak psd\_\allowbreak of\_\allowbreak ldlt} ($\forall v : \mathbb{N} \to \mathbb{Z},\ 0 \le \mathrm{evalQuad}\ G_{\mathbb{Z}}\ v$) by discharging~\eqref{eq:ldlt_int} via definitional equality (\texttt{rfl}) and pivot positivity via \texttt{by decide}, then compiles it directly under \texttt{lean -D warningAsError=true -D warn.sorry=true} and audits \texttt{\#print axioms}. A dedicated tamper negative control (\texttt{test\_\allowbreak emitted\_\allowbreak lean\_\allowbreak cert\_\allowbreak rejects\_\allowbreak tampered\_\allowbreak gram\_\allowbreak entry}) mutates a single diagonal entry of \texttt{certGram} by $-1$ and confirms Lean kernel rejection at \texttt{rc=1}.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Sealed Emitted Standalone Pure-\texttt{Init} Lean~4.37.0 Certificates (\texttt{lean/certs/*.lean}, \texttt{bench/results/phase1\_benchmark\_report.json}; all \textbf{4/4} compile in $< 0.62\,\text{s}$ with \textbf{0} polynomial residual).}
+\label{tab:emitted_certs}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Certificate (\texttt{lean/certs/})} & \textbf{Dim} & \textbf{Clarabel (ms)} & \textbf{Float $\lambda_{\min}$} & \textbf{Exact Min Pivot} & \textbf{Poly Res} & \textbf{Lean (s)} & \textbf{Axioms} \\
+\midrule
+\texttt{dae\_power\_sos\_cbf.lean} & $3\times 3$ & \texttt{Solved} (0.358) & $0.0472$ & $0.049$ & \textbf{0} & \textbf{0.597} & \texttt{propext, Cl.choice, Quot} \\
+\texttt{quartic\_sos\_6x6.lean} & $6\times 6$ & \texttt{Solved} (0.731) & $1.0000$ & $1.000$ & \textbf{0} & \textbf{0.614} & \texttt{propext, Cl.choice, Quot} \\
+\texttt{spectral\_mcbf\_3x3.lean} & $3\times 3$ & \texttt{Solved} (0.093) & $0.7699$ & $1.057$ & \textbf{0} & \textbf{0.560} & \texttt{propext, Cl.choice, Quot} \\
+\texttt{patient\_horizon\_guard.lean} & guard & \texttt{n/a} & --- & --- & \textbf{0} & \textbf{0.540} & \texttt{propext} only \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+In particular, \texttt{quartic\_sos\_6x6.lean} certifies the genuine degree-4 polynomial $p(x,y) = 2x^4 + 2x^3y + 5x^2y^2 - 2xy^3 + 3y^4 + x^2 + y^2 + 1$ in monomial basis $[1, x, y, x^2, xy, y^2]$ with nontrivial Gram aliasing between $G_{x^2,y^2}$ and $G_{xy,xy}$ ($S = 12{,}338$, cross-checked by exact SymPy expansion); \texttt{dae\_power\_sos\_cbf.lean} certifies the coupled 3-variable two-bus DAE dissipation form ($S = 245$) alongside SymPy elimination of $e_V^2$ in the Positivstellensatz remainder $h(x) - \frac{1}{100}b(x)$; \texttt{spectral\_mcbf\_3x3.lean} certifies the Clarabel $3\times 3$ spectrahedron MCBF interior slack matrix ($S = 52{,}759{,}419{,}542{,}665{,}375$); and \texttt{patient\_horizon\_guard.lean} certifies the patient horizon $a = 101/100$, $K_{\max}=400$, $\alpha = 1/20$, $B_0 = 25/100$, $\lambda = 4/100$ depending solely on \texttt{propext}.
+
+% ============================================================================
+\section{Native \texorpdfstring{\texttt{C++20} \texttt{AVX-512}}{C++20 AVX-512} Runtime Shield \& 0-ULP Rounding Parity}
+% ============================================================================
+
+SafeBarrier-AV's online runtime shield (\texttt{include/safebarrier/eprocess\_\allowbreak avx512.hpp}, \texttt{spectral\_\allowbreak mcbf\_\allowbreak qp.hpp}, and \texttt{c\_\allowbreak abi.hpp}) is header-only \texttt{C++20} with zero external runtime dependencies. At load time, \texttt{detect\_cpu\_isa()} queries \texttt{CPUID} and \texttt{OSXSAVE}/\texttt{\_xgetbv(0)} (or \texttt{\_\_builtin\_cpu\_supports} on GCC/Clang) to dispatch cleanly across \texttt{AVX-512F}, \texttt{AVX2}, and portable scalar execution.
+
+\subsection{Outward-Safe IEEE-754 Rounding Protocol \& Deterministic 0-ULP Tree Sum}
+
+Standard floating-point compilation with fused multiply-add (FMA) contraction breaks cross-ISA determinism and allows IEEE-754 binary64 rounding~\cite{ieee754_2019} to nudge accumulated evidence upward past certification thresholds. SafeBarrier-AV neutralizes both failure modes by compiling with \texttt{/fp:precise} plus \texttt{\#pragma fp\_contract(off)} (MSVC) or \texttt{-ffp-contract=off} (GCC/Clang) and enforcing an \emph{outward-safe ULP rounding fence} via \texttt{std::nextafter}:
+\begin{itemize}
+  \item \textbf{Round Down (Evidence, Caps, Slack Budgets):} Precomputed grid multipliers $\mathrm{gain\_pass}_j = \mathrm{down}(1 + \lambda_j \alpha, 2\text{ ULP})$ and $\mathrm{gain\_fail}_j = \mathrm{down}(1 - \lambda_j (1-\alpha), 2\text{ ULP})$, mixture reciprocal $\mathrm{inv\_l} = \mathrm{down}(1/L, 1\text{ ULP})$, DAB betting cap $(1 - 4\varepsilon_{\text{mach}})/B_t$ ($2\text{ ULP}$), DAB step factor and wealth product ($2\text{ ULP}$ each), and exceedance transfer budget $\alpha_0 - \alpha$ ($4\text{ ULP}$) are nudged strictly toward $-\infty$.
+  \item \textbf{Round Up (Thresholds, Barrier Losses, Transfer Risks):} Margin-grid threshold $1/\delta$ ($16\text{ ULP}$), horizon threshold $a^{K_{\max}-t}/\alpha$ ($4\text{ ULP}$), barrier loss $Y_t = [\hat{h}_t - h_{t+1}]_+$ ($2\text{ ULP}$), and Lipschitz/distributional transfer risk $d_t$ ($4\text{--}8\text{ ULP}$) are nudged strictly toward $+\infty$.
+  \item \textbf{Branch-Free Monotone Split \& Cross-ISA Pairwise Tree:} Because the margin grid $0 \le c_0 < \dots < c_{M-1} < c_{\max}$ is validated strictly increasing at initialization, a single $O(\log M)$ binary search (\texttt{find\_exceed\_split}) partitions all $M$ rows into two contiguous branch-free ranges $[0,\text{split})$ (\texttt{gain\_fail}) and $[\text{split},M)$ (\texttt{gain\_pass}) over 64-byte aligned, 8-double-padded rows (\texttt{SB\_MAX\_M=256}, \texttt{SB\_MAX\_L=64}). For the canonical $L=8$ fast path, scalar, AVX2, AVX-512, and Python execute the identical tree reduction $((e_0+e_4)+(e_2+e_6)) + ((e_1+e_5)+(e_3+e_7))$, while arbitrary $L$ uses masked \texttt{\_\_mmask8} AVX-512 tails paired with an identical deterministic pairwise fold (Figure~\ref{fig:runtime}).
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[>=stealth, font=\sffamily\footnotesize]
+  % Top row: 4 generously spaced boxes across [0, 18.2]
+  \node[draw=GRBlue, fill=GRMist, rounded corners=3pt, line width=0.8pt,
+        minimum width=3.55cm, minimum height=1.28cm, align=center] (in) at (1.80,2.75)
+    {\textbf{Step Inputs}\\{\footnotesize $B_{t+1} \ge 0,\ Y_t \ge 0,\ d_t \ge 0$}\\{\footnotesize Fail-closed \texttt{NaN}/\texttt{Inf}/$B<0$}};
+
+  \node[draw=AnthroClay, fill=AnthroIvory, rounded corners=3pt, line width=0.8pt,
+        minimum width=4.20cm, minimum height=1.28cm, align=center] (dab) at (6.30,2.75)
+    {\textbf{$\mathcal{F}_t$-Predictable DAB Step}\\{\footnotesize $\lambda_t \leftarrow \text{pred}(S_t,Q_t,B_t)\downarrow$}\\{\footnotesize $M_{t+1} \leftarrow (M_t \cdot E_{t+1})\downarrow$ vs.\ $h(t)\uparrow$}};
+
+  \node[draw=GRBlueDeep, fill=white, rounded corners=3pt, line width=0.8pt,
+        minimum width=4.15cm, minimum height=1.28cm, align=center] (split) at (11.10,2.75)
+    {\textbf{Binary Split + SIMD Grid}\\{\footnotesize \texttt{find\_exceed\_split($Y_t$) $\to s$}}\\{\footnotesize $[0,s)$: \texttt{fail}$\downarrow$ \textbar\ $[s,M)$: \texttt{pass}$\downarrow$}};
+
+  \node[draw=GRGreen, fill=white, rounded corners=3pt, line width=0.8pt,
+        minimum width=4.05cm, minimum height=1.28cm, align=center] (tree) at (15.85,2.75)
+    {\textbf{0-ULP Pairwise Tree}\\{\footnotesize $((0{+}4){+}(2{+}6)){+}((1{+}5){+}(3{+}7))$}\\{\footnotesize $\bar{E}_i \cdot \mathrm{inv\_l}\downarrow \ge (1/\delta)\uparrow$}};
+
+  % Bottom row: 3 generously spaced boxes with zero overlap
+  \node[draw=GRRed, fill=AnthroIvory, rounded corners=3pt, line width=0.8pt,
+        minimum width=5.30cm, minimum height=1.24cm, align=center] (margin) at (3.20,0.62)
+    {\textbf{Margin Selection \& Revocation}\\{\footnotesize Alarm or $d_t\uparrow > (\alpha_0{-}\alpha)\downarrow \Rightarrow c_{\text{dep}} \leftarrow c_{\max}$}\\{\footnotesize Else smallest certified $c_{i^*}$ (Zero-Bonferroni)}};
+
+  \node[draw=GRInk, fill=GRMist, rounded corners=3pt, line width=0.8pt,
+        minimum width=5.60cm, minimum height=1.24cm, align=center] (qp) at (10.15,0.62)
+    {\textbf{Closed-Form Spectral-MCBF / DAE QP}\\{\footnotesize Pentagon $\arg\max_i(a_i^\top p{-}b_i)$ + $3{\times}3$ Cyclic Jacobi}\\{\footnotesize Exact 2D KKT active-set (0/1/2 cons + box)}};
+
+  \node[draw=GRGreen, fill=GRMist, rounded corners=3pt, line width=0.9pt,
+        minimum width=3.55cm, minimum height=1.24cm, align=center] (out) at (16.10,0.62)
+    {\textbf{Certified Safe $u^*$}\\{\footnotesize \texttt{0.525~$\mu$s} \texttt{p95} (\texttt{64$\times$8})}\\{\footnotesize \texttt{0-ULP} across 4 ISAs}};
+
+  % Clean orthogonal arrows with vertical corridor at y=1.68
+  \draw[->, line width=0.9pt, color=GRBlue] (in.east) -- (dab.west);
+  \draw[->, line width=0.9pt, color=AnthroClay] (dab.east) -- (split.west);
+  \draw[->, line width=0.9pt, color=GRBlueDeep] (split.east) -- (tree.west);
+  \draw[->, line width=0.9pt, color=GRSlate] (tree.south) -- ++(0,-0.44) -| ([xshift=28pt]margin.north);
+  \draw[->, line width=0.8pt, dashed, color=GRRed] (dab.south) -- ++(0,-0.30) -| ([xshift=-28pt]margin.north);
+  \draw[->, line width=0.9pt, color=GRInk] (margin.east) -- (qp.west);
+  \draw[->, line width=0.9pt, color=GRGreen] (qp.east) -- (out.west);
+\end{tikzpicture}}
+\caption{Sub-microsecond fused runtime dataflow and outward-safe IEEE-754 ULP rounding fence (\texttt{eprocess\_avx512.hpp} + \texttt{spectral\_mcbf\_qp.hpp}). Downward ($\downarrow$) and upward ($\uparrow$) arrows mark explicit \texttt{std::nextafter} conservative ULP shifts guaranteeing zero false certifications against the arbitrary-precision \texttt{Fraction} oracle.}
+\label{fig:runtime}
+\end{figure}
+
+\subsection{Closed-Form Spectral-MCBF \texorpdfstring{$3\times 3$}{3x3} Jacobi QP, Cross-ISA Parity \& Latency Sweep}
+
+In \texttt{spectral\_\allowbreak mcbf\_\allowbreak qp.hpp}, the discrete-time double-integrator safety filter evaluates the active pentagon face $i^* = \arg\max_i (a_i^\top p_k - b_i)$ and diagonalizes the $3\times 3$ symmetric spectrahedron matrix $H_{\text{Sp}}(p_k)$ via a 25-sweep cyclic Jacobi solver (\texttt{max\_off < 1e-15}, verified to $< 10^{-13}$ off-diagonal residual and \texttt{rel\_tol=1e-12} against \texttt{np.linalg.eigvalsh}). Extracting the dominant eigenvector $v_{\max}$ yields two linear half-space constraints on $u \in \mathbb{R}^2$ plus four box inequalities $|u_j| \le u_{\text{bound}}$; because $\dim(u) = 2$, \texttt{solve\_qp\_2d} finds the exact global KKT optimum by checking nominal feasibility, analytical 1-constraint projections, and all $\binom{m}{2}$ 2-constraint vertex intersections in constant time without an iterative SDP solver. The companion \texttt{dae\_\allowbreak power\_\allowbreak cbf\_\allowbreak filter\_\allowbreak step} solves the $2\times 2$ algebraic Jacobian $J_a$ analytically to form $\dot{x}_a = -J_a^{-1} J_d f_d$, evaluates the true projected Lie derivative $L_{\hat{f}} b$, and enforces the scalar CBF inequality with exact box clamping.
+
+\paragraph{Verified 0-ULP Cross-ISA Parity.} In \texttt{tests/test\_\allowbreak phase1\_\allowbreak eprocess\_\allowbreak parity.py}, we drive four independent backends---C++ \texttt{SCALAR}, C++ \texttt{AVX2}, C++ \texttt{AVX-512}, and Python \texttt{OutwardSafeMarginGridMonitor} / \texttt{OutwardSafeDABMonitor}---for 100 randomized steps across three grids $(M,L) \in \{(64,8), (17,5), (23,13)\}$, including non-multiples of 4 and 8 exercising masked AVX-512 tails. Across all \textbf{10,700 binary64 outputs} ($10{,}400$ margin mixtures $+$ $300$ DAB evidences), every pair of backends matches with \textbf{0 ULPs} (identical IEEE-754 \texttt{uint64} bit patterns), maintains $m_{\text{avx512}}[i] \le E_{\text{exact}}[i]$ with \textbf{0 false certifications} against \texttt{ExactRationalMarginGridMonitor}, and stays within $\le 10^{-12}$ conservative relative drift. Table~\ref{tab:avx_sweep} reports the sealed latency sweep across five grid sizes.
+
+\begin{table}[htbp]
+\centering
+\caption{Sealed Native Fused Dual E-Process + Spectral-MCBF-QP Latency Sweep (\texttt{bench/results/phase1\_benchmark\_report.json}, detected ISA \texttt{avx512}, \texttt{warmup=2,000}, \texttt{measure=3,000} batched $K{=}16$ QPC bursts = $48{,}000$ timed steps/cell, strictly \texttt{0~B} GPU; baseline $430.0\,\mu\text{s} = 0.43\,\text{ms}$ from~\cite{cao2026anytime}).}
+\label{tab:avx_sweep}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+\textbf{Grid ($M \times L$, Lanes)} & \textbf{Scalar \texttt{p95} ($\mu$s)} & \textbf{AVX2 \texttt{p95} ($\mu$s)} & \textbf{AVX-512 \texttt{p95} ($\mu$s)} & \textbf{Python Ref \texttt{p95} ($\mu$s)} & \textbf{AVX-512 vs.\ 0.43\,ms} & \textbf{AVX-512 vs.\ Py} \\
+\midrule
+\texttt{16 $\times$ 8} (128) & 0.675 & 0.425 & \textbf{0.356} (\texttt{p50} 0.337) & 13.6 & \textbf{1207.0$\times$} & 38.2$\times$ \\
+\texttt{32 $\times$ 8} (256) & 0.706 & 0.450 & \textbf{0.406} (\texttt{p50} 0.356) & 28.2 & \textbf{1058.5$\times$} & 69.5$\times$ \\
+\texttt{64 $\times$ 8} (512, headline) & 1.038 & 0.506 & \textbf{0.525} (\texttt{p50} 0.406) & 51.6 & \textbf{819.0$\times$} & 98.2$\times$ \\
+\texttt{128 $\times$ 8} (1024) & 2.544 & 0.669 & \textbf{0.681} (\texttt{p50} 0.619) & 122.3 & \textbf{631.2$\times$} & 179.6$\times$ \\
+\texttt{64 $\times$ 16} (1024) & 3.750 & 1.487 & \textbf{1.569} (\texttt{p50} 1.131) & 192.6 & \textbf{274.1$\times$} & 122.8$\times$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% ============================================================================
+\section{Sealed Empirical Benchmarks \& Adversarial Red-Team Audit}
+% ============================================================================
+
+All empirical evaluations are governed by the pre-locked manifest \texttt{bench/manifests/phase1\_\allowbreak manifest.json} (canonical SHA-256 \texttt{90e8f8a6\allowbreak bd1bc0e9\allowbreak a12d5d71\allowbreak 5936ae1c\allowbreak 3095992c\allowbreak 00207ef1\allowbreak 9f05c762\allowbreak 12b745e8}), running strictly on CPU (\texttt{total\_wall\_seconds = 22.06~s}) with $n_{\text{boot}} = 5{,}000$ paired cluster bootstrap 95\% confidence intervals and full-denominator reporting.
+
+\subsection{Benchmark 1: Valid-Null Type-I Calibration \& Sudden-Shift Unicycle Corridor}
+
+Benchmark~1 evaluates (A) valid-null Type-I error across 300 boundary-of-$H_0$ martingale episodes (20 clusters $\times$ 15 reps, $K=200, \alpha=5\%$) and (B) closed-loop unicycle navigation through a 3-obstacle corridor ($c_{\max}=0.055$, 32 margins, 8 gains) under non-i.i.d.\ AR(1) disturbances experiencing a sudden crosswind shift at step $t=80$ across 120 episodes (20 clusters $\times$ 6 reps; Table~\ref{tab:bench1}). Paired cluster bootstrap confirms that \texttt{safebarrier\_av} reduces per-step CBF violations by \textbf{$-7.55\%$} ($[-11.61, -4.48]\%$) vs.\ \texttt{split\_conformal} and cuts margin conservatism by \textbf{$-0.321$} ($[-0.347, -0.297]$) vs.\ \texttt{static\_cmax}, while detecting \textbf{99.2\%} of shifts with \textbf{0.0\%} pre-shift false alarms (vs.\ \texttt{direct\_monitor}'s \textbf{2.5\%} detection power).
+
+\begin{table}[htbp]
+\centering
+\caption{Benchmark~1: Valid-Null Type-I Calibration (300 episodes, $\alpha=5\%$) and Sudden Distribution-Shift Unicycle Corridor (120 episodes, 20 clusters, $n_{\text{boot}}=5{,}000$ 95\% CIs).}
+\label{tab:bench1}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\multicolumn{6}{l}{\textbf{Part A: Valid-Null Type-I Calibration ($\alpha = 5\%$, 300 episodes / 20 clusters)}} \\
+\midrule
+\textbf{Monitor Variant} & \textbf{Regime / Certification} & \textbf{Thm.~4 Bound} & \textbf{Emp.\ Type-I (95\% CI)} & \multicolumn{2}{c}{\textbf{Calibration Verdict}} \\
+\midrule
+SafeBarrier DAB ($a=1$) & Certified level-$\alpha$ & $5.00\%$ & \textbf{0.00\%} $[0.00, 0.00]\%$ & \multicolumn{2}{c}{\textbf{Valid ($\le \alpha$)}} \\
+SafeBarrier DAB Patient ($K\ln a = 4$) & Certified level-$\alpha$ & $5.00\%$ & \textbf{0.00\%} $[0.00, 0.00]\%$ & \multicolumn{2}{c}{\textbf{Valid ($\le \alpha$)}} \\
+SafeBarrier DAB Impatient ($K\ln a = -1$) & \texttt{level\_alpha\_certified=False} & $13.52\%$ & 0.00\% $[0.00, 0.00]\%$ & \multicolumn{2}{c}{Honest inflated bound reported} \\
+Direct Monitor ($\lambda = 1/B$) & Certified level-$\alpha$ & $5.00\%$ & 0.33\% $[0.00, 1.00]\%$ & \multicolumn{2}{c}{Valid ($\le \alpha$)} \\
+CUSUM / Seq.\ $p$-value & Uncorrected peeking & none & \textbf{29.33\%} $[22.33, 36.67]\%$ & \multicolumn{2}{c}{\textbf{Breach} ($-29.33\%$ paired diff)} \\
+\midrule
+\multicolumn{6}{l}{\textbf{Part B: Sudden Distribution-Shift Unicycle Corridor (120 episodes, 20 clusters, shift at $t=80$)}} \\
+\midrule
+\textbf{Method} & \textbf{Safety Viol (\%)} & \textbf{CBF Viol (\%)} & \textbf{Conserv.\ ($c/c_{\max}$)} & \textbf{Post-Shift Det (\%)} & \textbf{Det Delay (steps)} \\
+\midrule
+\texttt{safebarrier\_av} & 50.00 $[30.00, 70.00]$ & \textbf{4.75} $[2.55, 7.05]$ & \textbf{0.679} $[0.654, 0.702]$ & \textbf{99.2} $[97.5, 100.0]$ & \textbf{40.0} $[34.8, 45.8]$ \\
+\texttt{static\_cmax} & 0.00 $[0.00, 0.00]$ & 0.00 $[0.00, 0.00]$ & 1.000 $[1.000, 1.000]$ & 0.0 $[0.0, 0.0]$ & 120.0 $[120.0, 120.0]$ \\
+\texttt{direct\_monitor} & 76.67 $[61.67, 90.00]$ & 12.60 $[8.94, 16.30]$ & 0.325 $[0.322, 0.328]$ & 2.5 $[0.0, 6.7]$ & 119.8 $[119.5, 120.0]$ \\
+\texttt{cusum\_pvalue}$^\dagger$ & 45.00 $[25.00, 65.00]$ & 4.43 $[2.36, 6.59]$ & 0.708 $[0.689, 0.724]$ & 100.0 $[100.0, 100.0]$ & 33.4 $[29.9, 37.6]$ \\
+\texttt{split\_conformal} & 80.00 $[65.00, 92.50]$ & 12.30 $[8.80, 16.00]$ & 0.081 $[0.081, 0.081]$ & 0.0 $[0.0, 0.0]$ & 120.0 $[120.0, 120.0]$ \\
+\bottomrule
+\multicolumn{6}{l}{\footnotesize $^\dagger$\texttt{cusum\_pvalue} fails valid-null Type-I calibration (\textbf{29.33\%} false alarms at $\alpha=5\%$ in Part~A). Split-conformal calm quantile $= 0.00443$.}
+\end{tabular}}
+\end{table}
+
+\subsection{Benchmarks 2 \& 3: Spectral-MCBF vs.\ Clarabel SDP and Index-1 Power DAE SOS-CBF}
+
+Benchmark~2 reproduces the double-integrator nonconvex pentagon + $3\times 3$ spectrahedron obstacle course~\cite{paredes2026spectral} across both the canonical 1,200-step trajectory from $x_0 = 0$ and 24 clustered start states (250 steps each). Benchmark~3 evaluates the two-bus semi-explicit Index-1 power-system DAE~\cite{kazma2026dae} ($\Delta t = 0.002\,\text{s}$, $V_l \in [0.9, 1.1]$, Newton-Raphson manifold solve to $< 10^{-13}$) across the canonical 8~s (4,000-step) rollout and 25 clustered near-boundary initial conditions (800 steps each; Table~\ref{tab:bench23}). On Benchmark~2, C++ Spectral-MCBF cuts mean solve time by \textbf{$-243.4\,\mu\text{s}$} ($[-256.8, -230.4]\,\mu\text{s}$) vs.\ Clarabel Eq.~(30) (\textbf{46.8$\times$} canonical speedup, identical 8.913 final goal distance) while lifting feasibility by $+1.55\%$ over exact Eq.~(24) ($[-0.07, +3.90]\%$). On Benchmark~3, exact algebraic projection raises barrier safety by \textbf{$+96.0\%$} ($[+88.0, +100.0]\%$) and minimum barrier by $+0.2876$ ($[+0.2149, +0.3714]$) over \texttt{naive\_ode} while slashing peak actuation by $82\times$ ($0.057$ vs.\ $4.673$).
+
+\begin{table}[htbp]
+\centering
+\caption{Benchmarks~2 and~3: Nonconvex Pentagon/Spectrahedron MCBF (24 clustered starts + canonical 1,200-step speedup) and Index-1 Power-System DAE SOS-CBF (25 clustered initializations + canonical 4,000-step rollout).}
+\label{tab:bench23}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\multicolumn{6}{l}{\textbf{Benchmark 2: Double-Integrator Nonconvex Pentagon \& $3\times 3$ Spectrahedron MCBF (24 starts; canonical 1,200-step speedup = 46.8$\times$)}} \\
+\midrule
+\textbf{Filter} & \textbf{Feasibility (\%)} & \textbf{Safe Invariant (\%)} & \textbf{Mean Solve ($\mu$s)} & \textbf{Final Goal Dist} & \textbf{Canonical 1200-Step} \\
+\midrule
+\texttt{spectral\_mcbf\_cpp} & \textbf{98.62} $[98.48, 98.75]$ & \textbf{100.0} $[100.0, 100.0]$ & \textbf{6.7} $[6.1, 7.5]$ & \textbf{5.958} $[5.238, 6.776]$ & 5.01\,$\mu$s mean, 99.75\% feas \\
+\texttt{full\_matrix\_eq24} & 97.07 $[94.67, 98.73]$ & 100.0 $[100.0, 100.0]$ & 244.0 $[229.9, 258.9]$ & 7.430 $[6.889, 7.971]$ & --- \\
+\texttt{full\_matrix\_eq30} & 97.80 $[97.33, 98.23]$ & 100.0 $[100.0, 100.0]$ & 250.1 $[236.6, 263.0]$ & 6.107 $[5.430, 6.893]$ & 234.37\,$\mu$s mean, 99.75\% feas \\
+\midrule
+\multicolumn{6}{l}{\textbf{Benchmark 3: Index-1 Power-System DAE SOS-CBF (25 clustered inits; canonical 8~s / 4,000-step min $b$: $+0.0010$ vs.\ $-0.1956$ vs.\ $-2.3606$)}} \\
+\midrule
+\textbf{Filter} & \textbf{Barrier Safe (\%)} & \textbf{Voltage Safe (\%)} & \textbf{Min Barrier $b(x)$} & \textbf{Max $|u|$} & \textbf{Filter Tangency Res} \\
+\midrule
+\texttt{dae\_projected} & \textbf{100.0} $[100.0, 100.0]$ & \textbf{100.0} $[100.0, 100.0]$ & \textbf{+0.0712} $[0.0603, 0.0813]$ & \textbf{0.057} $[0.053, 0.061]$ & \textbf{0.0000} ($1.26\times 10^{-15}$) \\
+\texttt{naive\_ode} & 4.0 $[0.0, 12.0]$ & 100.0 $[100.0, 100.0]$ & $-0.2164$ $[-0.3076, -0.1384]$ & 4.673 $[3.299, 6.113]$ & 5.1030 $[4.8828, 5.3040]$ \\
+\texttt{droop\_only} & 0.0 $[0.0, 0.0]$ & 100.0 $[100.0, 100.0]$ & $-0.8562$ $[-0.9581, -0.7642]$ & 0.033 $[0.032, 0.034]$ & 0.0000 $[0.0000, 0.0000]$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Benchmark 4 (VLA Manipulation) \& 10/10 Adversarial Red-Team Suite}
+
+Benchmark~4 evaluates closed-loop manipulation over three tasks (\texttt{open\_drawer}, \texttt{bowl\_on\_plate}, \texttt{bottle\_on\_rack}; 10 initializations each = 30 clusters; $K=300, \alpha=0.10$) across 30 fault-free nominal episodes and 180 faulty episodes spanning the six faults of~\cite{cao2026anytime} (\texttt{rot\_90}, \texttt{rot\_137}, \texttt{rot\_180}, \texttt{rot\_90\_deadzone}, \texttt{force\_10N}, \texttt{force\_25N}). Table~\ref{tab:bench4_vla} summarizes both faulty and nominal outcomes, and Table~\ref{tab:redteam} documents all \textbf{10/10} adversarial red-team soundness exploits (\texttt{src/safebarrier/redteam\_suite.py}).
+
+\begin{table}[htbp]
+\centering
+\caption{Benchmark~4: Closed-Loop VLA Manipulation Intervention across 180 Faulty Rollouts and 30 Nominal Rollouts (30 task-init clusters, $n_{\text{boot}}=5{,}000$; impatient $K\ln a = -1$ honest Theorem~4 bound $= 27.09\%$, \texttt{level\_alpha\_certified=False}).}
+\label{tab:bench4_vla}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{3}{c}{\textbf{Faulty Rollouts (180 episodes, 6 faults)}} & \multicolumn{3}{c}{\textbf{Nominal Fault-Free Rollouts (30 episodes)}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\textbf{Policy Mode} & \textbf{Alarm (\%)} & \textbf{Unsafe Exit (\%)} & \textbf{Completed (\%)} & \textbf{Alarm (\%)} & \textbf{Unsafe (\%)} & \textbf{Completed (\%)} \\
+\midrule
+\texttt{no\_stop} & 60.0 $[50.0, 70.0]$ & 66.7 $[66.7, 66.7]$ & 33.3 $[33.3, 33.3]$ & 16.7 $[3.3, 30.0]$ & 0.0 & 100.0 $[100.0, 100.0]$ \\
+\texttt{dab\_stop\_a1} & 60.0 $[50.0, 70.0]$ & 12.8 $[5.6, 20.6]$ & 27.2 $[22.2, 31.1]$ & 16.7 $[3.3, 30.0]$ & 0.0 & 83.3 $[70.0, 96.7]$ \\
+\texttt{dab\_stop\_impatient} & 90.6 $[85.6, 95.0]$ & 0.0 $[0.0, 0.0]$ & 9.4 $[5.0, 14.4]$ & 60.0 $[40.0, 76.7]$ & 0.0 & 40.0 $[23.3, 56.7]$ \\
+\texttt{safebarrier\_dual\_repaired} & \textbf{18.3} $[6.7, 31.7]$ & \textbf{0.0} $[0.0, 0.0]$ & \textbf{81.7} $[66.7, 93.3]$ & 16.7 $[3.3, 30.0]$ & 0.0 & 83.3 $[70.0, 96.7]$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Adversarial Soundness \& Rounding Red-Team Suite (\texttt{ATK-01}--\texttt{ATK-10}, \textbf{10/10 PASS} across Python, Exact \texttt{Fraction}, \texttt{C++20 AVX-512}, and Pure-\texttt{Init} Lean~4.37.0).}
+\label{tab:redteam}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}cllll@{}}
+\toprule
+\textbf{ID} & \textbf{Adversarial Exploit} & \textbf{Naive Baseline Failure} & \textbf{SafeBarrier-AV Catch / Witness} & \textbf{Verdict} \\
+\midrule
+\texttt{ATK-01} & DAB/Exceedance Over-Betting & Factor $-1.00 < 0$ ($\lambda=2 > 1/B_0$) & Guarded $\lambda \approx 1-4\varepsilon$, factor $1.11\times 10^{-15}$; Py/Exact/C++/Lean reject & \textbf{PASS} \\
+\texttt{ATK-02} & Impatient $a < 1$ False Level-$\alpha$ & Empirical jump FA $10.35\% > 5\%$ & Honest Thm.~4 bound $20.00\%$; Py/C++/Lean refuse level-$\alpha$ & \textbf{PASS} \\
+\texttt{ATK-03} & Lookahead $\mathcal{F}_{t+1}$ Peeking & Cheater Type-I $91.0\%$ vs.\ $5\%$ & Honest DAB $0.0\%$; bit-identical $\lambda_t$ across diverging futures (Py/C++) & \textbf{PASS} \\
+\texttt{ATK-04} & Non-Monotone Margin Grid & Flips $E[1]=0.575 < E[0]=1.075$ & Strictly increasing check rejects in Py, Exact \texttt{Fraction}, and C++ & \textbf{PASS} \\
+\texttt{ATK-05} & Missing Transfer Buffer $d_t$ & Keeps $c=0.05$ when $d_t=0.25 > 0.10$ & Triggers immediate fallback to $c_{\max}=0.50$ (Py/C++); rejects $\alpha > \alpha_0$ & \textbf{PASS} \\
+\texttt{ATK-06} & Indefinite Gram Forgery & Positive diagonal fools naive check & Exact $\mathrm{LDL}^\top$ refutes with $v=[-1,1,0]^\top$, $v^\top G v = -1.0 < 0$ & \textbf{PASS} \\
+\texttt{ATK-07} & Unprojected DAE Manifold Exit & Tangency violation $= 5.4146$ & Projected DAE filter residual $= 2.07 \times 10^{-16}$ (feasible) & \textbf{PASS} \\
+\texttt{ATK-08} & IEEE-754 Upward Rounding & Naive $117.390852879695728 \ge \text{thr}$ & Exact $= \dots 95316$; Py \& C++ both $= \dots 93455$ (\textbf{0} false certs) & \textbf{PASS} \\
+\texttt{ATK-09} & Clarabel $-10^{-6}$ Near-PSD & $\lambda_{\min}=-10^{-6}$ fools $10^{-5}$ tol & Exact $\mathrm{LDL}^\top$ refutes with $v^\top G v = -3.00\times 10^{-6} < 0$ & \textbf{PASS} \\
+\texttt{ATK-10} & $B < 0$ \& \texttt{NaN}/\texttt{Inf} Injection & Naive $1/B = -2.0$, silent \texttt{NaN} & All 4 bad inputs rejected fail-closed in Py \& C++ (\texttt{SB\_ERR\_*}) & \textbf{PASS} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% ============================================================================
+\section{Honest Regime Boundaries \& Scope Limitations}
+% ============================================================================
+
+\begin{jdcallout}{Honest Regime Boundaries (Empirical Tradeoffs \& Formal Scope)}
+\begin{enumerate}[itemsep=1.5pt,topsep=1.5pt]
+  \item \textbf{Post-Shift Detection Lag vs.\ Static Worst-Case Conservatism (Benchmark~1):} Anytime-valid drift detection accumulates evidence sequentially without violating pre-shift Type-I error ($0.0\%$ pre-shift false alarms; $99.2\%$ post-shift detection). However, during the mean $40.0$-step ($[34.8, 45.8]$) lag after a sudden unmodeled crosswind shift before DAB revokes tight margins back to $c_{\max}$, \texttt{safebarrier\_av} incurs $50.0\%$ episode-level boundary touches ($4.75\%$ per-step CBF violations) compared to $0.0\%$ for maximally conservative \texttt{static\_cmax} (conservatism $1.000$ vs.\ $0.679$). When zero transient violations under sudden unmodeled shock are non-negotiable, systems must operate at \texttt{static\_cmax} or provide an external predictive transfer-risk bound $d_t > \alpha_0 - \alpha$.
+  \item \textbf{AVX2 vs.\ AVX-512 Micro-Latency Crossover (Table~\ref{tab:avx_sweep}):} Both SIMD paths deliver 2.0--3.7$\times$ speedup over scalar C++ and 274--1207$\times$ speedup over the $0.43\,\text{ms}$ baseline. While \texttt{AVX-512} leads on compact $16\times 8$ ($0.356$ vs.\ $0.425\,\mu\text{s}$) and $32\times 8$ ($0.406$ vs.\ $0.450\,\mu\text{s}$) grids, \texttt{AVX2} edges out \texttt{AVX-512} slightly at \texttt{p95} on larger $64\times 8$ ($0.506$ vs.\ $0.525\,\mu\text{s}$), $128\times 8$ ($0.669$ vs.\ $0.681\,\mu\text{s}$), and $64\times 16$ ($1.487$ vs.\ $1.569\,\mu\text{s}$) grids due to 512-bit register-width and reduction overhead when $L$ exceeds one 8-double vector or $M$ scales in L1 cache.
+  \item \textbf{Nominal VLA Workspace-Proxy Barrier Drift \& Repair Assumptions (Benchmark~4):} On fault-free VLA rollouts, the workspace proxy $B(x) = (\|x\|_\infty / 0.65)^2$ drifts upward whenever a nominal trajectory moves from the origin toward a boundary-proximal target, causing $16.7\%$ $[3.3, 30.0]\%$ nominal alarms ($83.3\%$ completion) for both \texttt{dab\_stop\_a1} and \texttt{safebarrier\_dual\_repaired} (whereas impatient $K\ln a = -1$ degrades nominal completion sharply to $40.0\%$). Furthermore, \texttt{safebarrier\_dual\_repaired}'s $0.0\%$ unsafe / $81.7\%$ completion gain assumes post-alarm fault identification and $95\%$ rotational/bias adaptation plus safe-box clamping rather than zero-knowledge online recovery.
+  \item \textbf{Exact-Rational Bit-Length Scaling \& Discrete-Time Formal Scope:} Cleared-denominator integer $\mathrm{LDL}^\top$ scales $S$ grow rapidly with Gram matrix dimension and conditioning ($S = 245$ on \texttt{dae\_power\_sos\_cbf}, $S = 12{,}338$ on \texttt{quartic\_sos\_6x6}, and $S \approx 5.28\times 10^{16}$ on \texttt{spectral\_mcbf\_3x3}); high-degree ($d \ge 8$) multivariate SOS polynomials require coarser denominator caps or chordal decomposition to keep Lean kernel \texttt{rfl} times under $2\,\text{s}$. Finally, the pure-\texttt{Init} Lean~4.37.0 tower formalizes discrete-time, finite-space cleared-denominator probability and algebraic tangency laws; continuous-time measure-theoretic martingales and machine-code verification of \texttt{cl}/\texttt{g++} binaries remain outside the Lean kernel TCB.
+\end{enumerate}
+\end{jdcallout}
+
+% ============================================================================
+\section{Reproducibility, Drop-In API \& Artifact Availability}
+% ============================================================================
+
+SafeBarrier-AV ships a 1-line fail-closed Python control gate (\texttt{SafeBarrierShield}, \texttt{guard\_control\_step}, \texttt{certify\_gram\_to\_lean} in \texttt{src/safebarrier/shim.py}) and CLI (\texttt{safebarrier}), compiling the native \texttt{C++20} shared library automatically on Windows (MSVC \texttt{cl /O2 /arch:AVX512 /std:c++20 /fp:precise}) and Linux (\texttt{g++ -O3 -std=c++20 -ffp-contract=off}). Every formal proof, emitted certificate, Z3 check, 0-ULP parity test, red-team exploit, and sealed benchmark audit reproduces strictly on CPU (\texttt{CUDA\_VISIBLE\_DEVICES="-1"}) via:
+\begin{itemize}[itemsep=1.5pt,topsep=2pt]
+  \item \textbf{Lean~4.37.0 Tower \& Axiom Gate:} \texttt{lake -d lean build}, followed by \texttt{lake -d lean env lean -D warningAsError=true -D warn.sorry=true lean/VerifyAxioms.lean}.
+  \item \textbf{Lint, Typecheck \& Full Test Suite:} \texttt{uv sync --extra dev}, \texttt{uv run --no-sync ruff check src tests bench}, \texttt{uv run --no-sync ty check src tests bench}, and \texttt{uv run --no-sync python -m pytest -v}.
+  \item \textbf{CLI Certs, Red-Team \& Audit:} \texttt{uv run --no-sync safebarrier verify-certs}, \texttt{safebarrier redteam}, \texttt{safebarrier bench-latency --m 64 --gains 8}, and \texttt{safebarrier audit-summary}.
+\end{itemize}
+
+\paragraph{Artifact Archival \& Hybrid Licensing.} Source code, Lean~4.37.0 proofs, emitted certificates, and sealed benchmark manifests/reports are archived permanently on GitHub at \href{https://github.com/inSeas0n/safebarrier-av}{\texttt{github.com/inSeas0n/safebarrier-av}} and on Zenodo under \textbf{Version DOI} \href{https://doi.org/10.5281/zenodo.25273171}{\texttt{10.5281/zenodo.25273171}} (\texttt{v1.0.0}) and \textbf{Concept DOI} \href{https://doi.org/10.5281/zenodo.25273170}{\texttt{10.5281/zenodo.25273170}} (all versions)~\cite{endres2026safebarrier_zenodo}. Code (\texttt{include/}, \texttt{src/}, \texttt{bench/*.py}, \texttt{tests/}) is licensed under \textbf{MIT} (\texttt{LICENSE}); formal proofs, emitted certificates, and sealed audit data (\texttt{lean/}, \texttt{bench/manifests/}, \texttt{bench/results/}) are dedicated to the public domain under \textbf{CC0-1.0} (\texttt{LICENSE-DATA-CC0}); and this monograph and figures (\texttt{paper/}) are licensed under \textbf{CC-BY-4.0} (\texttt{LICENSE-DOCS-CC-BY-4.0}).
+
+\paragraph{AI Assistance Disclosure.} Developed with AI assistance from \textbf{Gemini~4 Neon~xHigh}; all mathematical theorems, Z3 parametric proofs, exact-rational $\mathrm{LDL}^\top$ factorizations, emitted pure-\texttt{Init} Lean~4.37.0 certificates, and \texttt{C++20}/Python verification suites were machine-checked independently on CPU.
+
+\paragraph{Affiliation Disclaimer.} This work is independent research by Jordan D.\ Endres and is not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, or Alphabet Inc. Any references to Gemini or Google products denote third-party tools used or evaluated; all trademarks belong to their respective owners.
+
+{\footnotesize
+\let\oldthebibliography\thebibliography
+\renewcommand{\thebibliography}[1]{\oldthebibliography{#1}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}}
+\bibliographystyle{plain}
+\bibliography{references}
+}
+
+\end{document}
