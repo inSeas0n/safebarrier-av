@@ -49,6 +49,7 @@ jobs:
         run: |
           lake -d lean build
           lake -d lean env lean -D warningAsError=true -D warn.sorry=true lean/VerifyAxioms.lean
+          lake -d lean env lean -D warningAsError=true -D warn.sorry=true lean/Challenge.lean
 
       - name: Verify Python, Z3, Clarabel->Lean Emitter, Parity, Red-Team & Drop-In CLI
         run: |

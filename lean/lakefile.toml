@@ -5,6 +5,8 @@ defaultTargets = [
   "FiniteHorizonBoundaryShaping",
   "MonotoneGridAndMarginCBF",
   "ExactRationalSOSAndSpectralMCBF",
+  "SafeBarrierAV",
+  "Challenge",
   "VerifyAxioms"
 ]
 
@@ -19,6 +21,12 @@ name = "MonotoneGridAndMarginCBF"
 
 [[lean_lib]]
 name = "ExactRationalSOSAndSpectralMCBF"
+
+[[lean_lib]]
+name = "SafeBarrierAV"
+
+[[lean_lib]]
+name = "Challenge"
 
 [[lean_lib]]
 name = "VerifyAxioms"

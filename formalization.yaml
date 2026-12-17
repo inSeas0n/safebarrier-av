@@ -1,0 +1,338 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/v0.4.schema.json
+version: "v0.4"
+
+project:
+  name: "SafeBarrier-AV: Proof-Carrying Anytime-Valid Hybrid Control Barrier Shield (Pure-Init Lean 4.37.0 + Clarabel Exact-Rational LDL^T + Z3 + C++20 AVX-512)"
+  description: >-
+    Pure Init-only Lean 4 (v4.37.0, 0 Mathlib) formalization proving all four core theorem
+    families (T1-T4, 26 audited headline theorems, 27 core theorems including helper
+    gainMixture_monotone, 69 total positive theorems including 4 emitted standalone certificates in
+    lean/certs/): Drift-Adaptive Betting (DAB) test supermartingale non-negativity guard, over-bet
+    negative-evidence witness, conditional expectation expansion, one-step e-variable validity, and
+    discrete Ville / Markov level-alpha control (T1), finite-horizon deterministic boundary shaping
+    with patient a >= 1 level-alpha preservation, stepwise prefix tightening, and impatient a = 1/2
+    level-alpha breach counterexample (T2), Zero-Bonferroni monotone margin-grid exceedance
+    e-variables, multiplicative e-process and gain-mixture monotonicity, simultaneous certification,
+    and one-step / multi-step robust discrete-time CBF forward invariance (T3), and exact-integer
+    2x2 Sylvester completed-squares PSD, 3x3 LDL^T SOS Gram soundness, indefinite Gram
+    counterexample, spectral selection dominance over full-matrix MCBF, Index-1 DAE projected
+    vector-field tangency, and concrete emitted SOS-Gram PSD smoke certificate (T4). Restated and
+    axiom-pinned in lean/Challenge.lean (26 audited theorems, strictly <= {propext,
+    Classical.choice, Quot.sound} with 4 zero-axiom and 22 standard, 0 sorryAx, 0 native_decide,
+    0 grind), independently replayed end-to-end across 5 kernels (Lean 4.37.0,
+    leanchecker-paranoid, nanoda_bin, con-leche, con-ron) and paired with 8 failing negative
+    controls (lean/neg/) and 4 emitted standalone certificates (lean/certs/).
+  authors:
+    - "Jordan D. Endres"
+  responsible_maintainers:
+    - "Jordan D. Endres"
+  license: "MIT AND CC0-1.0"
+
+classification:
+  arxiv:
+    - "cs.SY"
+    - "cs.LO"
+    - "math.OC"
+    - "stat.ME"
+  msc2020:
+    - "93D30"
+    - "68V15"
+    - "62L10"
+    - "90C22"
+
+sources:
+  - title: "SafeBarrier-AV: Proof-Carrying Anytime-Valid Hybrid Control Barrier Shield (Pure-Init Lean 4.37.0 + Clarabel Exact-Rational LDL^T + Z3 + C++20 AVX-512)"
+    authors:
+      - "Jordan D. Endres"
+    id: "https://doi.org/10.5281/zenodo.25273171"
+    type: "article"
+    location: "Section 2 (Formal Meta-Theory: Pure-Init Lean 4.37.0 Tower & Z3 Oracle; Theorems T1-T4 and Table 1)"
+    relationship: "formalizes"
+    license: "CC-BY-4.0"
+    author_endorsement: "participated"
+    note: "Concept DOI: https://doi.org/10.5281/zenodo.25273170; manuscript source at paper/main.tex."
+
+related_formalizations:
+  - id: "https://github.com/pmhayden/passive-quantum-memory"
+    relationship: "other"
+    note: >-
+      Structural alignment with Patrick Hayden's Palomar minimal-import Challenge.lean,
+      formalization.yaml (v0.4), and comparator.json verification convention (arXiv:2611.21749);
+      mathematically independent anytime-valid control barrier shield development using Pure-Init
+      Lean 4.37.0 with zero Mathlib.
+
+automation:
+  methods:
+    - method: "agent"
+      models:
+        - "Gemini 4 Neon xHigh"
+      framework: "Antigravity"
+      tool_setup: "Pure-Init Lean 4.37.0 Lake build, #guard_msgs exact axiom pinning, 8/8 negative controls, 4/4 emitted standalone certs, Z3 parametric oracle, and agy-verify 5-kernel replay"
+      cost:
+        hardware: "CPU-only Lean 4.37.0 verification (0 B GPU)"
+  notes: >-
+    Research direction, proof architecture, and verification gates were directed and reviewed by
+    Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh; all Lean 4.37.0 theorems,
+    negative controls, emitted standalone certificates, Z3 parametric checks, and independent
+    external kernel replays (leanchecker-paranoid, nanoda_bin, con-leche, con-ron) were
+    independently machine-checked. Independent research by Jordan D. Endres; not affiliated with,
+    endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet
+    Inc., or Springer Nature / Nature Portfolio.
+
+status:
+  scope: >-
+    Covers 11 positive Pure-Init Lean 4.37.0 files (4 core T1-T4 proof modules, SafeBarrierAV.lean
+    umbrella, Challenge.lean, VerifyAxioms.lean, and 4 emitted standalone certificates in
+    lean/certs/; 69 positive theorems total, 0 sorry, 0 Mathlib) and 8 failing negative controls
+    (lean/neg/). The minimal-import Challenge.lean audits all 26 headline T1-T4 theorems (4
+    zero-axiom, 22 in {propext, Classical.choice, Quot.sound}; 0 sorryAx, 0 native_decide,
+    0 grind).
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms:
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
+  lean_toolchain: "leanprover/lean4:v4.37.0"
+  challenge_file: "lean/Challenge.lean"
+  verification_command: "lake -d lean build && agy-verify publish-audit --repo safebarrier-av --paranoid --palomar-ready --pretty"
+  main_results:
+    - declaration: "SafeBarrier.T1.dab_factor_nonneg"
+      file: "lean/TestSupermartingaleAndVille.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T1.dab_overbet_negative_witness"
+      file: "lean/TestSupermartingaleAndVille.lean"
+      sorry_count: 0
+      axioms: []
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T1.weightedSum_dab_expand"
+      file: "lean/TestSupermartingaleAndVille.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T1.dab_one_step_e_variable_valid"
+      file: "lean/TestSupermartingaleAndVille.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T1.discrete_ville_markov"
+      file: "lean/TestSupermartingaleAndVille.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T1.ville_level_alpha_control"
+      file: "lean/TestSupermartingaleAndVille.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T2.nat_pow_ge_one"
+      file: "lean/FiniteHorizonBoundaryShaping.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T2.total_le_weighted_of_patient"
+      file: "lean/FiniteHorizonBoundaryShaping.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T2.patient_horizon_preserves_alpha"
+      file: "lean/FiniteHorizonBoundaryShaping.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T2.weightedAlarmSum_append"
+      file: "lean/FiniteHorizonBoundaryShaping.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T2.patient_prefix_tightening"
+      file: "lean/FiniteHorizonBoundaryShaping.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T2.impatient_half_breaches_level_alpha"
+      file: "lean/FiniteHorizonBoundaryShaping.lean"
+      sorry_count: 0
+      axioms: []
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T3.exceed_step_nonneg"
+      file: "lean/MonotoneGridAndMarginCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T3.exceed_step_monotone"
+      file: "lean/MonotoneGridAndMarginCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T3.prodE_nonneg_and_monotone"
+      file: "lean/MonotoneGridAndMarginCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T3.zero_bonferroni_simultaneous_cert"
+      file: "lean/MonotoneGridAndMarginCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T3.robust_cbf_one_step_invariant"
+      file: "lean/MonotoneGridAndMarginCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T3.robust_cbf_multistep_invariant"
+      file: "lean/MonotoneGridAndMarginCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T4.int_sq_nonneg"
+      file: "lean/ExactRationalSOSAndSpectralMCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T4.quadForm2_completed_squares"
+      file: "lean/ExactRationalSOSAndSpectralMCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T4.sos_gram_2x2_psd"
+      file: "lean/ExactRationalSOSAndSpectralMCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T4.sos_ldlt_3x3_psd"
+      file: "lean/ExactRationalSOSAndSpectralMCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T4.indefinite_gram_counterexample"
+      file: "lean/ExactRationalSOSAndSpectralMCBF.lean"
+      sorry_count: 0
+      axioms: []
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T4.spectral_selection_implied_by_full_mcbf"
+      file: "lean/ExactRationalSOSAndSpectralMCBF.lean"
+      sorry_count: 0
+      axioms: []
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T4.dae_projected_field_tangent"
+      file: "lean/ExactRationalSOSAndSpectralMCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+    - declaration: "SafeBarrier.T4.emitted_cert_concrete_sos_psd_smoke"
+      file: "lean/ExactRationalSOSAndSpectralMCBF.lean"
+      sorry_count: 0
+      axioms:
+        - "propext"
+        - "Classical.choice"
+        - "Quot.sound"
+      comparator_config: "comparator.json"
+
+fidelity:
+  divergences: >-
+    All 26 audited T1-T4 theorems in lean/Challenge.lean are 100% Pure-Init Lean 4.37.0 (0 Mathlib,
+    0 sorryAx, 0 native_decide, 0 grind), with 4 literally zero-axiom theorems and 22 theorems
+    depending on {propext, Classical.choice, Quot.sound} via standard Init tactics (omega, simp,
+    by_cases) in the untouched published v1.0.0 proof modules. Parametric real-arithmetic checks
+    (Z3-1..Z3-5) are verified independently by Z3 in tests/test_lean_phase0.py, Clarabel SDP ->
+    exact-rational RREF -> LDL^T -> standalone Lean 4.37.0 certificates (4/4 in lean/certs/) are
+    verified independently with zero polynomial residual, and C++20 AVX-512/AVX2/scalar benchmarks
+    plus 10/10 red-team exploits in bench/ are separately SHA-256 pinned and not claimed as Lean
+    theorems.
+
+review:
+  status: "author-verified"
+  notes: >-
+    Verified end-to-end via Pure-Init Lean 4.37.0 Lake build (29 jobs, 0 sorry), strict
+    Challenge.lean #guard_msgs exact axiom pinning (26/26 theorems <= {propext, Classical.choice,
+    Quot.sound}, 4 zero-axiom), isolated temp-file T2-HN1 axiom-pollution rejection test, 8/8
+    failing negative controls (lean/neg/), 4/4 emitted standalone certificates (lean/certs/),
+    CPU-only pytest + Z3 verification suite (0 B GPU), and agy-verify publish-audit --paranoid
+    --palomar-ready --check-ux passing all 5 kernels (lean-kernel-challenge, leanchecker-paranoid,
+    nanoda_bin, con-leche, con-ron).
+
+alignment:
+  namespace: "SafeBarrier"
+  statements:
+    - source: "Paper Theorem T1 (DAB Test Supermartingale Validity & Discrete Ville Inequality)"
+      lean: "SafeBarrier.T1.{dab_factor_nonneg,dab_overbet_negative_witness,weightedSum_dab_expand,dab_one_step_e_variable_valid,discrete_ville_markov,ville_level_alpha_control}"
+      file: "lean/TestSupermartingaleAndVille.lean"
+      status: "Proved"
+    - source: "Paper Theorem T2 (Finite-Horizon Deterministic Boundary Shaping & Impatient Refutation)"
+      lean: "SafeBarrier.T2.{nat_pow_ge_one,total_le_weighted_of_patient,patient_horizon_preserves_alpha,weightedAlarmSum_append,patient_prefix_tightening,impatient_half_breaches_level_alpha}"
+      file: "lean/FiniteHorizonBoundaryShaping.lean"
+      status: "Proved"
+    - source: "Paper Theorem T3 (Zero-Bonferroni Monotone Grid & Robust Discrete-Time CBF Invariance)"
+      lean: "SafeBarrier.T3.{exceed_step_nonneg,exceed_step_monotone,prodE_nonneg_and_monotone,zero_bonferroni_simultaneous_cert,robust_cbf_one_step_invariant,robust_cbf_multistep_invariant}"
+      file: "lean/MonotoneGridAndMarginCBF.lean"
+      status: "Proved"
+    - source: "Paper Theorem T4 (Exact-Integer SOS/Matrix-CBF LDL^T PSD, Spectral Dominance & DAE Tangency)"
+      lean: "SafeBarrier.T4.{int_sq_nonneg,quadForm2_completed_squares,sos_gram_2x2_psd,sos_ldlt_3x3_psd,indefinite_gram_counterexample,spectral_selection_implied_by_full_mcbf,dae_projected_field_tangent,emitted_cert_concrete_sos_psd_smoke}"
+      file: "lean/ExactRationalSOSAndSpectralMCBF.lean"
+      status: "Proved"
